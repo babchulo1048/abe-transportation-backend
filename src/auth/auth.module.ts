@@ -3,6 +3,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { BetterAuthGuard } from './guards/better-auth.guard';
+import { RolesGuard } from './guards/roles.guard';
 
 @Module({
   controllers: [AuthController],
@@ -12,8 +13,11 @@ import { BetterAuthGuard } from './guards/better-auth.guard';
       provide: APP_GUARD,
       useClass: BetterAuthGuard,
     },
+    {
+      provide: APP_GUARD,
+      useClass: RolesGuard,
+    },
   ],
-
   exports: [AuthService],
 })
 export class AuthModule {}
