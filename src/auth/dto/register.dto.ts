@@ -5,7 +5,9 @@ import {
   MaxLength,
   Matches,
   IsOptional,
+  IsEnum,
 } from 'class-validator';
+import { UserRole } from '@prisma/client';
 
 export class RegisterDto {
   @IsEmail({}, { message: 'Invalid email format' })
@@ -30,4 +32,8 @@ export class RegisterDto {
   @MinLength(10)
   @MaxLength(20)
   phone?: string;
+
+  @IsOptional()
+  @IsEnum(UserRole)
+  role?: UserRole;
 }
