@@ -32,6 +32,7 @@ export class AuthService {
         email: dto.email,
         name: dto.name,
         phone: dto.phone,
+        role: dto.role || undefined, // Use provided role or let Prisma use default (CUSTOMER)
         emailVerified: false, // Set to true if email verification is disabled
         accounts: {
           create: {
