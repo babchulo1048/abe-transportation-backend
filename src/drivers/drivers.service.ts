@@ -64,7 +64,7 @@ export class DriversService {
         userId,
         licenseExpiryDate: licenseExpiry,
         insuranceExpiryDate: insuranceExpiry,
-        status: DriverStatus.AVAILABLE, // Default status
+        status: DriverStatus.AVAILABLE,
       },
       include: {
         user: {
@@ -81,7 +81,11 @@ export class DriversService {
     return driver;
   }
 
-  async findAll(page: number = 1, limit: number = 10, status?: DriverStatus) {
+  async findAll(
+    page: number = 1,
+    limit: number = 10,
+    status?: DriverStatus,
+  ) {
     const skip = (page - 1) * limit;
     const where = status ? { status } : {};
 
@@ -181,7 +185,6 @@ export class DriversService {
       throw new NotFoundException('Driver not found');
     }
 
-    // Check if license or insurance is expired
     const now = new Date();
     const licenseExpired = driver.licenseExpiryDate <= now;
     const insuranceExpired = driver.insuranceExpiryDate <= now;
@@ -235,7 +238,6 @@ export class DriversService {
       throw new NotFoundException('Driver not found');
     }
 
-    // Validate expiry dates if provided
     const now = new Date();
 
     if (updateDriverDto.licenseExpiryDate) {
@@ -248,7 +250,9 @@ export class DriversService {
     if (updateDriverDto.insuranceExpiryDate) {
       const insuranceExpiry = new Date(updateDriverDto.insuranceExpiryDate);
       if (insuranceExpiry <= now) {
-        throw new BadRequestException('Insurance has expired or expires today');
+        throw new BadRequestException(
+          'Insurance has expired or expires today',
+        );
       }
     }
 
@@ -287,7 +291,6 @@ export class DriversService {
       throw new NotFoundException('Driver not found');
     }
 
-    // Don't allow manual change to ON_TRIP (only through booking assignment)
     if (updateStatusDto.status === DriverStatus.ON_TRIP) {
       throw new BadRequestException(
         'Cannot manually set status to ON_TRIP. Status is set automatically when driver is assigned to a booking.',
@@ -330,7 +333,6 @@ export class DriversService {
       throw new NotFoundException('Driver not found');
     }
 
-    // Don't allow deletion if driver has active bookings
     if (driver.bookings.length > 0) {
       throw new BadRequestException(
         'Cannot delete driver with active bookings. Please reassign or complete bookings first.',

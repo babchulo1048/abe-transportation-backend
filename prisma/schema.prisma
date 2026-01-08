@@ -158,6 +158,9 @@ generator client {
     // Additional
     specialInstructions String?
 
+    calculatedFare Float?
+    payment        Payment? 
+
     // Timestamps
     createdAt          DateTime      @default(now())
     updatedAt          DateTime      @updatedAt
@@ -218,4 +221,44 @@ generator client {
     user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
     @@map("notifications")
+  }
+
+ // Payment Status Enum
+  enum PaymentStatus {
+    UNPAID
+    PAID
+    FAILED
+    REFUNDED
+  }
+
+  // Pricing Settings Model
+  model PricingSettings {
+    id           String   @id @default(uuid())
+    baseFare     Float    @default(50.0)  // Base fare for airport transfers
+    perMileRate  Float    @default(3.50)  // Cost per mile
+    hourlyRate   Float    @default(75.0)  // Cost per hour for charter
+    minimumHours Int      @default(2)     // Minimum hours for hourly charter
+    createdAt    DateTime @default(now())
+    updatedAt    DateTime @updatedAt
+
+    @@map("pricing_settings")
+  }
+
+  // Payment Model
+  model Payment {
+    id              String        @id @default(uuid())
+    bookingId       String        @unique
+    squarePaymentId String?       @unique // Square payment ID
+    amount          Float
+    currency        String        @default("USD")
+    status          PaymentStatus @default(UNPAID)
+    paidAt          DateTime?
+    createdAt       DateTime      @default(now())
+    updatedAt       DateTime      @updatedAt
+
+    booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+    @@index([bookingId])
+    @@index([squarePaymentId])
+    @@map("payment")
   }
