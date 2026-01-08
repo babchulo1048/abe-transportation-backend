@@ -9,6 +9,8 @@ import { UsersModule } from './users/users.module';
 import { BookingsModule } from './bookings/bookings.module';
 import { VehiclesModule } from './vehicles/vehicles.module';
 import { DriversModule } from './drivers/drivers.module';
+import { PricingModule } from './pricing/pricing.module';
+import { PaymentsModule } from './payments/payments.module';
 
 @Module({
   imports: [
@@ -22,6 +24,8 @@ import { DriversModule } from './drivers/drivers.module';
     BookingsModule,
     VehiclesModule,
     DriversModule,
+    PricingModule,
+    PaymentsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
