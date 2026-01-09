@@ -15,6 +15,7 @@ import { UpdateBookingDto } from './dto/update-booking.dto';
 import { AssignDriverDto } from './dto/assign-driver.dto';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { Public } from '../auth/guards/public.decorator';
 import { UserRole } from '@prisma/client';
 import type { UserPayload } from '../common/types/user-payload.type';
 
@@ -23,11 +24,14 @@ export class BookingsController {
   constructor(private readonly bookingsService: BookingsService) {}
 
   @Post()
+  @Public() // Allow guest bookings
   create(
     @Body() createBookingDto: CreateBookingDto,
-    @CurrentUser() user: UserPayload,
+    @CurrentUser() user?: UserPayload,
   ) {
-    return this.bookingsService.create(createBookingDto, user.id);
+    // If user is logged in, use their ID, otherwise create guest booking
+    const userId = user?.id || null;
+    return this.bookingsService.create(createBookingDto, userId);
   }
 
   @Get()
@@ -74,6 +78,7 @@ export class BookingsController {
   }
 
   @Post(':id/cancel')
+  @Public() // Allow guests to cancel their bookings
   cancelBooking(@Param('id') id: string) {
     return this.bookingsService.cancelBooking(id);
   }

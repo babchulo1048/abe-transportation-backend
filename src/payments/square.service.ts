@@ -10,12 +10,16 @@ export class SquareService {
   private readonly locationId: string;
 
   constructor(private configService: ConfigService) {
-    const accessToken = this.configService.get<string>('SQUARE_ACCESS_TOKEN') || 'sandbox-token';
+    const accessToken =
+      this.configService.get<string>('SQUARE_ACCESS_TOKEN') || 'sandbox-token';
     const environment = this.configService.get<string>('SQUARE_ENVIRONMENT');
 
     this.client = new SquareClient({
       token: accessToken,
-      environment: environment === 'production' ? SquareEnvironment.Production : SquareEnvironment.Sandbox,
+      environment:
+        environment === 'production'
+          ? SquareEnvironment.Production
+          : SquareEnvironment.Sandbox,
     });
 
     this.locationId =
@@ -53,6 +57,38 @@ export class SquareService {
     } catch (error) {
       this.logger.error(`Square API Error: ${JSON.stringify(error)}`);
       throw new Error(`Square payment failed: ${error}`);
+    }
+  }
+
+  async createCardPayment(
+    amount: number,
+    sourceId: string,
+    currency: string = 'USD',
+  ) {
+    try {
+      const amountInCents = Math.round(amount * 100);
+
+      const response = await this.client.payments.create({
+        sourceId: sourceId, // Card nonce from frontend
+        idempotencyKey: randomUUID(),
+        amountMoney: {
+          amount: BigInt(amountInCents),
+          currency: currency as Currency,
+        },
+        locationId: this.locationId,
+        autocomplete: true,
+      });
+
+      return {
+        paymentId: response.payment?.id,
+        status: response.payment?.status,
+        amount: amount,
+        currency: currency,
+        receiptUrl: response.payment?.receiptUrl,
+      };
+    } catch (error) {
+      this.logger.error(`Square Card Payment Error: ${JSON.stringify(error)}`);
+      throw new Error(`Square card payment failed: ${error.message}`);
     }
   }
 

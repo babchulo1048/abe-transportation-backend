@@ -81,11 +81,7 @@ export class DriversService {
     return driver;
   }
 
-  async findAll(
-    page: number = 1,
-    limit: number = 10,
-    status?: DriverStatus,
-  ) {
+  async findAll(page: number = 1, limit: number = 10, status?: DriverStatus) {
     const skip = (page - 1) * limit;
     const where = status ? { status } : {};
 
@@ -250,9 +246,7 @@ export class DriversService {
     if (updateDriverDto.insuranceExpiryDate) {
       const insuranceExpiry = new Date(updateDriverDto.insuranceExpiryDate);
       if (insuranceExpiry <= now) {
-        throw new BadRequestException(
-          'Insurance has expired or expires today',
-        );
+        throw new BadRequestException('Insurance has expired or expires today');
       }
     }
 
