@@ -14,7 +14,7 @@ import { UserRole, BookingStatus, DriverStatus } from '@prisma/client';
 export class BookingsService {
   constructor(private prisma: PrismaService) {}
 
-  async create(createBookingDto: CreateBookingDto, userId: string) {
+  async create(createBookingDto: CreateBookingDto, userId: string | null) {
     // Validate pickup date is in the future
     const pickupDate = new Date(createBookingDto.pickupDateTime);
     if (pickupDate <= new Date()) {
@@ -24,10 +24,38 @@ export class BookingsService {
     // Generate unique confirmation ID
     const confirmationId = this.generateConfirmationId();
 
+    // Handle guest vs authenticated user
+    let finalUserId: string;
+
+    if (userId) {
+      // User is authenticated, use their ID
+      finalUserId = userId;
+    } else {
+      // Guest booking - create or find guest user
+      const guestEmail =
+        createBookingDto.passengerEmail || `guest-${Date.now()}@temp.com`;
+
+      const guestUser = await this.prisma.user.upsert({
+        where: { email: guestEmail },
+        update: {
+          name: createBookingDto.passengerName,
+          phone: createBookingDto.passengerPhone,
+        },
+        create: {
+          email: guestEmail,
+          name: createBookingDto.passengerName,
+          phone: createBookingDto.passengerPhone,
+          role: UserRole.CUSTOMER,
+          emailVerified: false,
+        },
+      });
+      finalUserId = guestUser.id;
+    }
+
     const booking = await this.prisma.booking.create({
       data: {
         ...createBookingDto,
-        userId,
+        userId: finalUserId,
         confirmationId,
         pickupDateTime: pickupDate,
       },

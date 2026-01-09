@@ -8,7 +8,6 @@ import {
   ParseIntPipe,
   UseGuards,
   Headers,
-  RawBodyRequest,
   Req,
 } from '@nestjs/common';
 import { PaymentsService } from './payments.service';
@@ -26,7 +25,7 @@ export class PaymentsController {
   constructor(private readonly paymentsService: PaymentsService) {}
 
   @Post('create-payment')
-  @Roles(UserRole.ADMIN, UserRole.SUPERVISOR, UserRole.CUSTOMER)
+  @Public() // Allow guest payments
   createPayment(@Body() dto: CreatePaymentDto) {
     return this.paymentsService.createPayment(dto);
   }
@@ -40,8 +39,23 @@ export class PaymentsController {
     return this.paymentsService.processWebhook(req.body, signature);
   }
 
+  @Post('process-card-payment')
+  @Public() // Allow guest payments
+  processCardPayment(@Body() dto: { paymentId: string; sourceId: string }) {
+    return this.paymentsService.processCardPayment(dto.paymentId, dto.sourceId);
+  }
+
+  @Get('config')
+  @Public()
+  getConfig() {
+    return {
+      applicationId: this.paymentsService.getSquareApplicationId(),
+      locationId: this.paymentsService.getSquareLocationId(),
+    };
+  }
+
   @Get('booking/:bookingId')
-  @Roles(UserRole.ADMIN, UserRole.SUPERVISOR, UserRole.CUSTOMER)
+  @Public() // Allow checking payment status with confirmation ID
   findByBooking(@Param('bookingId') bookingId: string) {
     return this.paymentsService.findByBooking(bookingId);
   }

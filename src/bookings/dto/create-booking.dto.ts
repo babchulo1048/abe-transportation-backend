@@ -8,6 +8,7 @@ import {
   MaxLength,
   IsEmail,
   ValidateIf,
+  IsUUID, // ADD THIS
 } from 'class-validator';
 import { BookingType } from '@prisma/client';
 
@@ -52,4 +53,9 @@ export class CreateBookingDto {
   @IsString()
   @MaxLength(1000)
   specialInstructions?: string;
+
+  // ADD THIS NEW FIELD
+  @IsOptional()
+  @IsUUID()
+  vehicleId?: string;
 }

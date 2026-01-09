@@ -20,6 +20,14 @@ export class PaymentsService {
     private configService: ConfigService,
   ) {}
 
+  getSquareApplicationId(): string {
+    return this.configService.get<string>('SQUARE_APPLICATION_ID') || '';
+  }
+
+  getSquareLocationId(): string {
+    return this.configService.get<string>('SQUARE_LOCATION_ID') || '';
+  }
+
   async createPayment(dto: CreatePaymentDto) {
     // Check if booking exists
     const booking = await this.prisma.booking.findUnique({
@@ -63,6 +71,48 @@ export class PaymentsService {
       ...payment,
       squarePaymentId: squarePayment.paymentId,
       message: 'Payment created successfully',
+    };
+  }
+
+  async processCardPayment(paymentId: string, sourceId: string) {
+    // Find payment
+    const payment = await this.prisma.payment.findUnique({
+      where: { id: paymentId },
+      include: { booking: true },
+    });
+
+    if (!payment) {
+      throw new NotFoundException('Payment not found');
+    }
+
+    if (payment.status === PaymentStatus.PAID) {
+      throw new BadRequestException('Payment already completed');
+    }
+
+    // Process payment with Square
+    const squarePayment = await this.squareService.createCardPayment(
+      payment.amount,
+      sourceId,
+      payment.currency,
+    );
+
+    // Update payment record
+    const updatedPayment = await this.prisma.payment.update({
+      where: { id: paymentId },
+      data: {
+        squarePaymentId: squarePayment.paymentId,
+        status: PaymentStatus.PAID,
+        paidAt: new Date(),
+      },
+      include: {
+        booking: true,
+      },
+    });
+
+    return {
+      ...updatedPayment,
+      receiptUrl: squarePayment.receiptUrl,
+      message: 'Payment processed successfully',
     };
   }
 
