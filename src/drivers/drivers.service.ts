@@ -14,6 +14,212 @@ import { DriverStatus, UserRole } from '@prisma/client';
 export class DriversService {
   constructor(private prisma: PrismaService) {}
 
+  /**
+   * Get current driver profile by userId
+   * Used for /drivers/me endpoint
+   */
+  async getMyProfile(userId: string) {
+    const driver = await this.prisma.driverProfile.findUnique({
+      where: { userId },
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            phone: true,
+            role: true,
+          },
+        },
+      },
+    });
+
+    if (!driver) {
+      throw new NotFoundException('Driver profile not found');
+    }
+
+    return driver;
+  }
+
+  /**
+   * Get driver statistics and current bookings
+   * Used for /drivers/me/stats endpoint
+   */
+  async getMyStats(userId: string) {
+    // Get driver profile
+    const driver = await this.getMyProfile(userId);
+
+    // Get all bookings where driver is assigned
+    const driverBookings = await this.prisma.booking.findMany({
+      where: {
+        driverId: driver.id,
+      },
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
+        vehicle: {
+          select: {
+            id: true,
+            make: true,
+            model: true,
+            licensePlate: true,
+          },
+        },
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+    });
+
+    // Get pending assignments (bookings without driver, status PENDING)
+    const pendingAssignments = await this.prisma.booking.findMany({
+      where: {
+        status: 'PENDING',
+        driverId: null,
+      },
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
+        vehicle: {
+          select: {
+            id: true,
+            make: true,
+            model: true,
+            licensePlate: true,
+          },
+        },
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+      take: 10, // Limit to 10 pending assignments
+    });
+
+    // Get active bookings (ASSIGNED or IN_PROGRESS)
+    const activeBookings = driverBookings.filter(
+      (booking) =>
+        booking.status === 'ASSIGNED' || booking.status === 'EN_ROUTE',
+    );
+
+    // Calculate today's stats
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const todayBookings = driverBookings.filter((booking) => {
+      const bookingDate = new Date(booking.createdAt);
+      bookingDate.setHours(0, 0, 0, 0);
+      return bookingDate.getTime() === today.getTime();
+    });
+
+    const completedToday = todayBookings.filter(
+      (booking) => booking.status === 'COMPLETED',
+    ).length;
+
+    // Get payments for today's completed bookings
+    const todayCompletedBookingIds = todayBookings
+      .filter((b) => b.status === 'COMPLETED')
+      .map((b) => b.id);
+
+    const todayPayments = await this.prisma.payment.findMany({
+      where: {
+        bookingId: { in: todayCompletedBookingIds },
+        status: 'PAID',
+      },
+    });
+
+    const todayEarnings = todayPayments.reduce(
+      (sum, payment) => sum + Number(payment.amount),
+      0,
+    );
+
+    // Calculate overall stats
+    const completedBookings = driverBookings.filter(
+      (booking) => booking.status === 'COMPLETED',
+    );
+
+    const completedBookingIds = completedBookings.map((b) => b.id);
+
+    const allPayments = await this.prisma.payment.findMany({
+      where: {
+        bookingId: { in: completedBookingIds },
+        status: 'PAID',
+      },
+    });
+
+    const totalEarnings = allPayments.reduce(
+      (sum, payment) => sum + Number(payment.amount),
+      0,
+    );
+
+    const completionRate =
+      driverBookings.length > 0
+        ? Math.round((completedBookings.length / driverBookings.length) * 100)
+        : 0;
+
+    // Format response
+    return {
+      profile: {
+        id: driver.id,
+        userId: driver.userId,
+        licenseNumber: driver.licenseNumber,
+        licenseExpiryDate: driver.licenseExpiryDate,
+        insuranceExpiryDate: driver.insuranceExpiryDate,
+        status: driver.status,
+        user: {
+          id: driver.user.id,
+          name: driver.user.name,
+          email: driver.user.email,
+          phone: driver.user.phone,
+        },
+      },
+      todayBookings: todayBookings.length,
+      completedToday,
+      todayEarnings: Math.round(todayEarnings * 100) / 100,
+      totalBookings: driverBookings.length,
+      completedBookings: completedBookings.length,
+      totalEarnings: Math.round(totalEarnings * 100) / 100,
+      completionRate,
+      pendingAssignments: pendingAssignments.map((booking) => ({
+        id: booking.id,
+        type: booking.type,
+        confirmationId: booking.confirmationId,
+        passengerName: booking.passengerName,
+        passengerPhone: booking.passengerPhone,
+        passengerEmail: booking.passengerEmail,
+        pickupAddress: booking.pickupAddress,
+        dropoffAddress: booking.dropoffAddress,
+        pickupDateTime: booking.pickupDateTime,
+        status: booking.status,
+        customer: booking.user,
+        vehicle: booking.vehicle,
+      })),
+      activeBookings: activeBookings.map((booking) => ({
+        id: booking.id,
+        type: booking.type,
+        confirmationId: booking.confirmationId,
+        passengerName: booking.passengerName,
+        passengerPhone: booking.passengerPhone,
+        passengerEmail: booking.passengerEmail,
+        pickupAddress: booking.pickupAddress,
+        dropoffAddress: booking.dropoffAddress,
+        pickupDateTime: booking.pickupDateTime,
+        status: booking.status,
+        customer: booking.user,
+        vehicle: booking.vehicle,
+      })),
+    };
+  }
+
   async create(createDriverDto: CreateDriverDto) {
     const { userId, licenseExpiryDate, insuranceExpiryDate, ...rest } =
       createDriverDto;

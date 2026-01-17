@@ -1,0 +1,135 @@
+  <html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Driver Assigned</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        line-height: 1.6;
+        color: #333;
+        max-width: 600px;
+        margin: 0 auto;
+        padding: 20px;
+      }
+      .header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 30px;
+        text-align: center;
+        border-radius: 10px 10px 0 0;
+      }
+      .content {
+        background: #f9f9f9;
+        padding: 30px;
+        border-radius: 0 0 10px 10px;
+      }
+      .driver-card {
+        background: white;
+        padding: 20px;
+        border-radius: 8px;
+        margin: 20px 0;
+        border: 2px solid #667eea;
+      }
+      .driver-info {
+        display: flex;
+        align-items: center;
+        margin-bottom: 15px;
+      }
+      .driver-details {
+        padding: 10px 0;
+      }
+      .detail-row {
+        padding: 8px 0;
+      }
+      .label {
+        font-weight: bold;
+        color: #666;
+        display: inline-block;
+        width: 150px;
+      }
+      .value {
+        color: #333;
+      }
+      .footer {
+        text-align: center;
+        margin-top: 30px;
+        color: #666;
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="header">
+      <h1>Your Driver Has Been Assigned! 🚗</h1>
+    </div>
+    <div class="content">
+      <p>Hello <strong>{{passengerName}}</strong>,</p>
+      <p>Great news! A professional driver has been assigned to your booking.</p>
+
+      <p><strong>Confirmation ID:</strong> {{confirmationId}}</p>
+
+      <div class="driver-card">
+        <h3>Your Driver</h3>
+        <div class="driver-details">
+          <div class="detail-row">
+            <span class="label">Driver Name:</span>
+            <span class="value">{{driverName}}</span>
+          </div>
+          <div class="detail-row">
+            <span class="label">Phone Number:</span>
+            <span class="value">{{driverPhone}}</span>
+          </div>
+          <div class="detail-row">
+            <span class="label">License Number:</span>
+            <span class="value">{{licenseNumber}}</span>
+          </div>
+        </div>
+
+        <h3>Vehicle Details</h3>
+        <div class="driver-details">
+          <div class="detail-row">
+            <span class="label">Vehicle:</span>
+            <span class="value">{{vehicleMake}} {{vehicleModel}}</span>
+          </div>
+          <div class="detail-row">
+            <span class="label">Color:</span>
+            <span class="value">{{vehicleColor}}</span>
+          </div>
+          <div class="detail-row">
+            <span class="label">License Plate:</span>
+            <span class="value">{{vehiclePlate}}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="driver-card">
+        <h3>Trip Information</h3>
+        <div class="detail-row">
+          <span class="label">Pickup Location:</span>
+          <span class="value">{{pickupAddress}}</span>
+        </div>
+        <div class="detail-row">
+          <span class="label">Pickup Time:</span>
+          <span class="value">{{pickupDateTime}}</span>
+        </div>
+      </div>
+
+      <p><strong>Important:</strong></p>
+      <ul>
+        <li>Your driver will arrive 5-10 minutes before scheduled pickup</li>
+        <li>Please be ready at the pickup location</li>
+        <li>Driver will contact you upon arrival</li>
+        <li>Have your confirmation ID ready</li>
+      </ul>
+
+      <p>We wish you a safe and comfortable journey!</p>
+      <p><strong>The Luxury Transportation Team</strong></p>
+    </div>
+    <div class="footer">
+      <p>© 2026 Luxury Transportation. All rights reserved.</p>
+      <p>Support: support@luxurytransport.com | Phone: +1-234-567-8900</p>
+    </div>
+  </body>
+  </html>
+

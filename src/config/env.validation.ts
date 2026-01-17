@@ -10,4 +10,17 @@ export const envValidationSchema = Joi.object({
   BETTER_AUTH_URL: Joi.string().uri().required(),
   SESSION_MAX_AGE: Joi.number().default(604800000), // 7 days
   CORS_ORIGINS: Joi.string().default('http://localhost:3000'),
+  TWILIO_ACCOUNT_SID: Joi.string().required(),
+  TWILIO_AUTH_TOKEN: Joi.string().required(),
+  TWILIO_PHONE_NUMBER: Joi.string().required(),
+  SMS_ENABLED: Joi.string().default('true'),
+  RESEND_API_KEY: Joi.string().required().messages({
+    'any.required': 'Resend API key is required',
+  }),
+  EMAIL_FROM: Joi.string().email().required().messages({
+    'string.email': 'Valid email address is required',
+    'any.required': 'Email From address is required',
+  }),
+  EMAIL_FROM_NAME: Joi.string().default('Luxury Transportation'),
+  EMAIL_ENABLED: Joi.string().default('true'),
 });
