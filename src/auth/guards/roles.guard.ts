@@ -41,3 +41,26 @@ export class RolesGuard implements CanActivate {
     return true;
   }
 }
+
+                                    
+// │  USER MAKES REQUEST                                                          │
+// │  ↓                                                                           │
+// │  1. Request arrives at NestJS                                                │
+// │     Example: PATCH /users/123/role (Change role to SUPERVISOR)               │
+// │                                                                              │
+// │  2. BetterAuthGuard runs                                                     │
+// │     ├── Extract token from Authorization header                              │
+// │     ├── Validate with Better Auth                                            │
+// │     ├── Load user from database                                              │
+// │     └── Attach to request: request.user = { role: "ADMIN" }                  │
+// │                                                                              │
+// │  3. RolesGuard runs                                                          │
+// │     ├── Read @Roles(ADMIN) decorator                                         │
+// │     ├── Check: Is user.role in [ADMIN]?                                      │
+// │     └── Decision: YES → Continue | NO → 403 Forbidden                        │
+// │                                                                              │
+// │  4. If passed both guards                                                    │
+// │     └── Controller method executes                                           │
+// │                                                                              │
+// │  5. Response sent to user                                                    │
+// │                                      

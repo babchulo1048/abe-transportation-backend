@@ -3,16 +3,23 @@ import {
   NotFoundException,
   ForbiddenException,
   BadRequestException,
+  Logger,
 } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { UpdateBookingDto } from './dto/update-booking.dto';
 import { AssignDriverDto } from './dto/assign-driver.dto';
 import { UserRole, BookingStatus, DriverStatus } from '@prisma/client';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class BookingsService {
-  constructor(private prisma: PrismaService) {}
+  private readonly logger = new Logger(BookingsService.name);
+
+  constructor(
+    private prisma: PrismaService,
+    private notificationsService: NotificationsService,
+  ) {}
 
   async create(createBookingDto: CreateBookingDto, userId: string | null) {
     // Validate pickup date is in the future
@@ -68,6 +75,10 @@ export class BookingsService {
           },
         },
       },
+    });
+
+    this.notificationsService.notifyBookingCreated(booking).catch((error) => {
+      this.logger.error('Failed to send booking notification', error);
     });
 
     return booking;
@@ -228,6 +239,41 @@ export class BookingsService {
       updateBookingDto.pickupDateTime = pickupDate.toISOString();
     }
 
+    // ✅ NEW: Auto-update driver status when booking is completed or cancelled
+    if (
+      updateBookingDto.status === BookingStatus.COMPLETED ||
+      updateBookingDto.status === BookingStatus.CANCELLED
+    ) {
+      if (booking.driverId) {
+        // Set driver back to AVAILABLE
+        await this.prisma.driverProfile.update({
+          where: { id: booking.driverId },
+          data: { status: DriverStatus.AVAILABLE },
+        });
+
+        this.logger.log(
+          `Driver ${booking.driverId} set to AVAILABLE after booking ${id} ${updateBookingDto.status}`,
+        );
+      }
+    }
+
+    // ✅ NEW: Set driver to ON_TRIP when booking starts
+    if (
+      updateBookingDto.status === BookingStatus.EN_ROUTE &&
+      booking.status === BookingStatus.ASSIGNED
+    ) {
+      if (booking.driverId) {
+        await this.prisma.driverProfile.update({
+          where: { id: booking.driverId },
+          data: { status: DriverStatus.ON_TRIP },
+        });
+
+        this.logger.log(
+          `Driver ${booking.driverId} set to ON_TRIP for booking ${id}`,
+        );
+      }
+    }
+
     return this.prisma.booking.update({
       where: { id },
       data: updateBookingDto,
@@ -320,11 +366,57 @@ export class BookingsService {
       }),
     ]);
 
+    // Fetch complete booking data for SMS notification
+    const bookingForNotification = await this.prisma.booking.findUnique({
+      where: { id },
+      include: {
+        driver: {
+          select: {
+            user: {
+              select: {
+                name: true,
+                phone: true,
+              },
+            },
+          },
+        },
+        vehicle: {
+          select: {
+            make: true,
+            model: true,
+            licensePlate: true,
+          },
+        },
+      },
+    });
+
+    this.notificationsService
+      .notifyDriverAssigned(bookingForNotification)
+      .catch((error) => {
+        this.logger.error(
+          'Failed to send driver assignment notification',
+          error,
+        );
+      });
+
     return updatedBooking;
   }
 
   async cancelBooking(id: string) {
-    const booking = await this.prisma.booking.findUnique({ where: { id } });
+    const booking = await this.prisma.booking.findUnique({
+      where: { id },
+      include: {
+        driver: {
+          select: {
+            user: {
+              select: {
+                phone: true,
+              },
+            },
+          },
+        },
+      },
+    });
 
     if (!booking) {
       throw new NotFoundException(`Booking with ID ${id} not found`);
@@ -356,6 +448,10 @@ export class BookingsService {
     }
 
     await this.prisma.$transaction(updates);
+
+    this.notificationsService.notifyBookingCancelled(booking).catch((error) => {
+      this.logger.error('Failed to send cancellation notification', error);
+    });
 
     return { message: 'Booking cancelled successfully' };
   }

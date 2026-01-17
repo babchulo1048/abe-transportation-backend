@@ -1,0 +1,218 @@
+// import { Injectable, Logger } from '@nestjs/common';
+// import { SmsService } from './sms/sms.service';
+
+// @Injectable()
+// export class NotificationsService {
+//   private readonly logger = new Logger(NotificationsService.name);
+
+//   constructor(private smsService: SmsService) {}
+
+//   async notifyBookingCreated(booking: any): Promise<void> {
+//     try {
+//       // Format pickup date/time
+//       const pickupDateTime = new Date(booking.pickupDateTime).toLocaleString();
+
+//       // Send SMS to customer
+//       await this.smsService.sendBookingConfirmation(
+//         booking.passengerPhone,
+//         booking.confirmationId,
+//         booking.pickupAddress,
+//         pickupDateTime,
+//       );
+
+//       this.logger.log(
+//         `Booking confirmation sent for ${booking.confirmationId}`,
+//       );
+//     } catch (error) {
+//       this.logger.error('Failed to send booking confirmation', error);
+//       // Don't throw - notification failure shouldn't break booking creation
+//     }
+//   }
+
+//   async notifyDriverAssigned(booking: any): Promise<void> {
+//     try {
+//       const pickupDateTime = new Date(booking.pickupDateTime).toLocaleString();
+//       const vehicleInfo = `${booking.vehicle.make} ${booking.vehicle.model} (${booking.vehicle.licensePlate})`;
+
+//       // Send SMS to customer
+//       await this.smsService.sendDriverAssignedToCustomer(
+//         booking.passengerPhone,
+//         booking.confirmationId,
+//         booking.driver.user.name,
+//         vehicleInfo,
+//         booking.driver.user.phone,
+//       );
+
+//       // Send SMS to driver
+//       await this.smsService.sendDriverAssignedToDriver(
+//         booking.driver.user.phone,
+//         booking.confirmationId,
+//         booking.pickupAddress,
+//         pickupDateTime,
+//         booking.passengerName,
+//         booking.passengerPhone,
+//       );
+
+//       this.logger.log(
+//         `Driver assignment notifications sent for ${booking.confirmationId}`,
+//       );
+//     } catch (error) {
+//       this.logger.error(
+//         'Failed to send driver assignment notifications',
+//         error,
+//       );
+//     }
+//   }
+
+//   async notifyBookingCancelled(booking: any): Promise<void> {
+//     try {
+//       // Send to customer
+//       await this.smsService.sendBookingCancelled(
+//         booking.passengerPhone,
+//         booking.confirmationId,
+//       );
+
+//       // If driver is assigned, notify driver too
+//       if (booking.driver?.user?.phone) {
+//         await this.smsService.sendBookingCancelled(
+//           booking.driver.user.phone,
+//           booking.confirmationId,
+//         );
+//       }
+
+//       this.logger.log(
+//         `Cancellation notifications sent for ${booking.confirmationId}`,
+//       );
+//     } catch (error) {
+//       this.logger.error('Failed to send cancellation notifications', error);
+//     }
+//   }
+// }
+
+import { Injectable, Logger } from '@nestjs/common';
+import { SmsService } from './sms/sms.service';
+import { EmailService } from './email/email.service';
+
+@Injectable()
+export class NotificationsService {
+  private readonly logger = new Logger(NotificationsService.name);
+
+  constructor(
+    private smsService: SmsService,
+    private emailService: EmailService,
+  ) {}
+
+  async notifyBookingCreated(booking: any): Promise<void> {
+    try {
+      const pickupDateTime = new Date(booking.pickupDateTime).toLocaleString();
+
+      // Send SMS to customer
+      await this.smsService.sendBookingConfirmation(
+        booking.passengerPhone,
+        booking.confirmationId,
+        booking.pickupAddress,
+        pickupDateTime,
+      );
+
+      // Send Email to customer
+      await this.emailService.sendBookingConfirmation(booking.passengerEmail, {
+        passengerName: booking.passengerName,
+        confirmationId: booking.confirmationId,
+        pickupAddress: booking.pickupAddress,
+        dropoffAddress: booking.dropoffAddress,
+        pickupDateTime: pickupDateTime,
+        bookingType: booking.type,
+        estimatedFare: booking.estimatedFare || 0,
+      });
+
+      this.logger.log(
+        `Booking notifications sent for ${booking.confirmationId}`,
+      );
+    } catch (error) {
+      this.logger.error('Failed to send booking notifications', error);
+    }
+  }
+
+  async notifyDriverAssigned(booking: any): Promise<void> {
+    try {
+      const pickupDateTime = new Date(booking.pickupDateTime).toLocaleString();
+      const vehicleInfo = `${booking.vehicle.make} ${booking.vehicle.model} (${booking.vehicle.licensePlate})`;
+
+      // Send SMS to customer
+      await this.smsService.sendDriverAssignedToCustomer(
+        booking.passengerPhone,
+        booking.confirmationId,
+        booking.driver.user.name,
+        vehicleInfo,
+        booking.driver.user.phone,
+      );
+
+      // Send SMS to driver
+      await this.smsService.sendDriverAssignedToDriver(
+        booking.driver.user.phone,
+        booking.confirmationId,
+        booking.pickupAddress,
+        pickupDateTime,
+        booking.passengerName,
+        booking.passengerPhone,
+      );
+
+      // Send Email to customer
+      await this.emailService.sendDriverAssignment(booking.passengerEmail, {
+        passengerName: booking.passengerName,
+        confirmationId: booking.confirmationId,
+        driverName: booking.driver.user.name,
+        driverPhone: booking.driver.user.phone,
+        licenseNumber: booking.driver.licenseNumber,
+        vehicleMake: booking.vehicle.make,
+        vehicleModel: booking.vehicle.model,
+        vehicleColor: booking.vehicle.color,
+        vehiclePlate: booking.vehicle.licensePlate,
+        pickupAddress: booking.pickupAddress,
+        pickupDateTime: pickupDateTime,
+      });
+
+      this.logger.log(
+        `Driver assignment notifications sent for ${booking.confirmationId}`,
+      );
+    } catch (error) {
+      this.logger.error(
+        'Failed to send driver assignment notifications',
+        error,
+      );
+    }
+  }
+
+  async notifyBookingCancelled(booking: any): Promise<void> {
+    try {
+      // Send SMS to customer
+      await this.smsService.sendBookingCancelled(
+        booking.passengerPhone,
+        booking.confirmationId,
+      );
+
+      // If driver is assigned, notify driver too
+      if (booking.driver?.user?.phone) {
+        await this.smsService.sendBookingCancelled(
+          booking.driver.user.phone,
+          booking.confirmationId,
+        );
+      }
+
+      this.logger.log(
+        `Cancellation notifications sent for ${booking.confirmationId}`,
+      );
+    } catch (error) {
+      this.logger.error('Failed to send cancellation notifications', error);
+    }
+  }
+
+  async sendWelcomeEmail(email: string, name: string): Promise<void> {
+    try {
+      await this.emailService.sendWelcomeEmail(email, name);
+      this.logger.log(`Welcome email sent to ${email}`);
+    } catch (error) {
+      this.logger.error('Failed to send welcome email', error);
+    }
+  }
+}

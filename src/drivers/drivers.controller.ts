@@ -20,6 +20,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { UserRole, DriverStatus } from '@prisma/client';
 import type { UserPayload } from '../common/types/user-payload.type';
+import { DriverStatsDto } from './dto/driver-stats.dto';
 
 @Controller('drivers')
 @UseGuards(BetterAuthGuard, RolesGuard)
@@ -30,6 +31,30 @@ export class DriversController {
   @Roles(UserRole.ADMIN, UserRole.SUPERVISOR)
   create(@Body() createDriverDto: CreateDriverDto) {
     return this.driversService.create(createDriverDto);
+  }
+
+  /**
+   * Get current driver's profile
+   * Route: GET /drivers/me
+   * Auth: Driver only (token-based)
+   */
+  @Get('me')
+  @Roles(UserRole.DRIVER)
+  getMyProfile(@CurrentUser() user: UserPayload) {
+    console.log('📊 [DRIVERS/ME] Getting profile for driver:', user.id);
+    return this.driversService.getMyProfile(user.id);
+  }
+
+  /**
+   * Get current driver's statistics and bookings
+   * Route: GET /drivers/me/stats
+   * Auth: Driver only (token-based)
+   */
+  @Get('me/stats')
+  @Roles(UserRole.DRIVER)
+  getMyStats(@CurrentUser() user: UserPayload): Promise<DriverStatsDto> {
+    console.log('📊 [DRIVERS/ME/STATS] Getting stats for driver:', user.id);
+    return this.driversService.getMyStats(user.id);
   }
 
   @Get()
@@ -46,12 +71,6 @@ export class DriversController {
   @Roles(UserRole.ADMIN, UserRole.SUPERVISOR)
   findAvailable() {
     return this.driversService.findAvailable();
-  }
-
-  @Get('me/profile')
-  @Roles(UserRole.DRIVER)
-  getMyProfile(@CurrentUser() user: UserPayload) {
-    return this.driversService.findByUserId(user.id);
   }
 
   @Get(':id')
