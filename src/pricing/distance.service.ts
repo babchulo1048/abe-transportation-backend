@@ -1,6 +1,25 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, HttpException, HttpStatus } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Client, TravelMode } from '@googlemaps/google-maps-services-js';
+import {
+  Client,
+  TravelMode,
+  Status,
+} from '@googlemaps/google-maps-services-js';
+
+export interface DistanceResult {
+  distanceMiles: number;
+  distanceMeters: number;
+  durationMinutes: number;
+  durationSeconds: number;
+  durationInTraffic?: number;
+}
+
+export interface GeocodingResult {
+  lat: number;
+  lng: number;
+  formattedAddress: string;
+  placeId: string;
+}
 
 @Injectable()
 export class DistanceService {
@@ -11,19 +30,69 @@ export class DistanceService {
   constructor(private configService: ConfigService) {
     this.client = new Client({});
     this.apiKey = this.configService.get<string>('GOOGLE_MAPS_API_KEY') || '';
+
+    if (!this.apiKey) {
+      this.logger.error('GOOGLE_MAPS_API_KEY is not configured!');
+    }
   }
 
+  /**
+   * Geocode an address string to coordinates
+   */
+  async geocodeAddress(address: string): Promise<GeocodingResult> {
+    this.validateApiKey();
+
+    try {
+      const response = await this.client.geocode({
+        params: {
+          address,
+          key: this.apiKey,
+        },
+      });
+
+      if (response.data.status !== Status.OK || !response.data.results[0]) {
+        throw new HttpException(
+          `Geocoding failed: ${response.data.status}`,
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+
+      const result = response.data.results[0];
+      return {
+        lat: result.geometry.location.lat,
+        lng: result.geometry.location.lng,
+        formattedAddress: result.formatted_address,
+        placeId: result.place_id,
+      };
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
+      this.logger.error(`Geocoding error: ${error.message}`);
+      throw new HttpException(
+        'Failed to geocode address',
+        HttpStatus.SERVICE_UNAVAILABLE,
+      );
+    }
+  }
+
+  /**
+   * Calculate distance (returns miles only - used by pricing service)
+   */
   async calculateDistance(
     origin: string,
     destination: string,
   ): Promise<number> {
-    // If no API key, use fallback simulator
-    if (!this.apiKey) {
-      this.logger.warn(
-        'Google Maps API key not found. Using fallback distance simulator.',
-      );
-      return this.simulateDistance(origin, destination);
-    }
+    const result = await this.getDistanceMatrix(origin, destination);
+    return result.distanceMiles;
+  }
+
+  /**
+   * Get full distance matrix with duration information
+   */
+  async getDistanceMatrix(
+    origin: string,
+    destination: string,
+  ): Promise<DistanceResult> {
+    this.validateApiKey();
 
     try {
       const response = await this.client.distancematrix({
@@ -31,41 +100,93 @@ export class DistanceService {
           origins: [origin],
           destinations: [destination],
           mode: TravelMode.driving,
+          departure_time: Date.now(),
           key: this.apiKey,
         },
       });
 
       const element = response.data.rows[0]?.elements[0];
 
-      if (element?.status === 'OK' && element.distance) {
-        // Convert meters to miles
-        const miles = element.distance.value / 1609.34;
-        return Math.round(miles * 10) / 10; // Round to 1 decimal place
+      if (element?.status !== 'OK') {
+        throw new HttpException(
+          `Distance Matrix API error: ${element?.status || 'Unknown error'}`,
+          HttpStatus.BAD_REQUEST,
+        );
       }
 
-      this.logger.warn(
-        `Google Maps API returned status: ${element?.status}. Using fallback.`,
-      );
-      return this.simulateDistance(origin, destination);
+      const distanceMeters = element.distance.value;
+      const durationSeconds = element.duration.value;
+
+      return {
+        distanceMiles: Math.round((distanceMeters / 1609.34) * 10) / 10,
+        distanceMeters,
+        durationMinutes: Math.round(durationSeconds / 60),
+        durationSeconds,
+        durationInTraffic: element.duration_in_traffic?.value
+          ? Math.round(element.duration_in_traffic.value / 60)
+          : undefined,
+      };
     } catch (error) {
-      this.logger.error(
-        `Error calling Google Maps API: ${error.message}. Using fallback.`,
+      if (error instanceof HttpException) throw error;
+      this.logger.error(`Distance Matrix error: ${error.message}`);
+      throw new HttpException(
+        'Failed to calculate distance',
+        HttpStatus.SERVICE_UNAVAILABLE,
       );
-      return this.simulateDistance(origin, destination);
     }
   }
 
   /**
-   * Fallback distance simulator for development/testing
-   * Simulates distance based on string length (not accurate, just for demo)
+   * Get directions with polyline
    */
-  private simulateDistance(origin: string, destination: string): number {
-    // Simple simulation: use string lengths to generate a "distance"
-    const baseDistance = 5;
-    const variableDistance =
-      ((origin.length + destination.length) % 20) + Math.random() * 10;
+  async getDirections(origin: string, destination: string) {
+    this.validateApiKey();
 
-    const distance = baseDistance + variableDistance;
-    return Math.round(distance * 10) / 10;
+    try {
+      const response = await this.client.directions({
+        params: {
+          origin,
+          destination,
+          mode: TravelMode.driving,
+          alternatives: true,
+          key: this.apiKey,
+        },
+      });
+
+      if (response.data.status !== Status.OK) {
+        throw new HttpException(
+          `Directions API error: ${response.data.status}`,
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+
+      return response.data.routes.map((route) => ({
+        summary: route.summary,
+        distance: route.legs[0].distance,
+        duration: route.legs[0].duration,
+        polyline: route.overview_polyline.points,
+        steps: route.legs[0].steps.map((step) => ({
+          instruction: step.html_instructions,
+          distance: step.distance,
+          duration: step.duration,
+        })),
+      }));
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
+      this.logger.error(`Directions error: ${error.message}`);
+      throw new HttpException(
+        'Failed to get directions',
+        HttpStatus.SERVICE_UNAVAILABLE,
+      );
+    }
+  }
+
+  private validateApiKey(): void {
+    if (!this.apiKey) {
+      throw new HttpException(
+        'Google Maps API key is not configured',
+        HttpStatus.SERVICE_UNAVAILABLE,
+      );
+    }
   }
 }
