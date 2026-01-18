@@ -1,0 +1,37 @@
+# Dependencies
+node_modules
+
+# Build output
+dist
+
+# Git
+.git
+.gitignore
+
+# Environment files (we pass these at runtime)
+.env
+.env.*
+
+# IDE
+.idea
+.vscode
+
+# Logs
+*.log
+
+# Test files
+test
+coverage
+
+# Docker files
+Dockerfile
+docker-compose*
+.dockerignore
+
+# Documentation
+README.md
+*.md
+
+# OS files
+.DS_Store
+Thumbs.db
