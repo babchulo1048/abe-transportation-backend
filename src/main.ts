@@ -14,14 +14,15 @@ async function bootstrap() {
     prefix: '/uploads/',
   });
 
+  // Get CORS origins from environment variable
+  const corsOrigins = configService.get<string>('CORS_ORIGINS');
+  const origins = corsOrigins
+    ? corsOrigins.split(',').map((origin) => origin.trim())
+    : ['http://localhost:3000', 'http://localhost:5173'];
+
   // Enable CORS
   app.enableCors({
-    origin: [
-      'http://localhost:3000',
-      'http://localhost:5173',
-      'http://localhost:8080',
-      'http://localhost:4173',
-    ],
+    origin: origins,
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
