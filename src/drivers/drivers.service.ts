@@ -9,6 +9,8 @@ import { CreateDriverDto } from './dto/create-driver.dto';
 import { UpdateDriverDto } from './dto/update-driver.dto';
 import { UpdateDriverStatusDto } from './dto/update-driver-status.dto';
 import { DriverStatus, UserRole } from '@prisma/client';
+import { RegisterDriverDto } from './dto/register-driver.dto';
+import * as bcrypt from 'bcrypt';
 
 @Injectable()
 export class DriversService {
@@ -544,5 +546,105 @@ export class DriversService {
     });
 
     return { message: 'Driver profile deleted successfully' };
+  }
+
+  async registerDriver(registerDriverDto: RegisterDriverDto) {
+    const {
+      email,
+      password,
+      name,
+      phone,
+      licenseNumber,
+      licenseExpiryDate,
+      insuranceExpiryDate,
+    } = registerDriverDto;
+
+    // 1. Check if email already exists
+    const existingUser = await this.prisma.user.findUnique({
+      where: { email },
+    });
+
+    if (existingUser) {
+      throw new ConflictException('Email already registered');
+    }
+
+    // 2. Check if license number already exists
+    const existingLicense = await this.prisma.driverProfile.findUnique({
+      where: { licenseNumber },
+    });
+
+    if (existingLicense) {
+      throw new ConflictException('License number already registered');
+    }
+
+    // 3. Validate expiry dates
+    const licenseExpiry = new Date(licenseExpiryDate);
+    const insuranceExpiry = new Date(insuranceExpiryDate);
+    const now = new Date();
+
+    if (licenseExpiry <= now) {
+      throw new BadRequestException('License has expired or expires today');
+    }
+
+    if (insuranceExpiry <= now) {
+      throw new BadRequestException('Insurance has expired or expires today');
+    }
+
+    // 4. Hash password
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    // 5. Create user and driver profile in transaction
+    const result = await this.prisma.$transaction(async (tx) => {
+      // Create user with DRIVER role
+      const user = await tx.user.create({
+        data: {
+          email,
+          name,
+          phone,
+          role: UserRole.DRIVER,
+          emailVerified: true,
+        },
+      });
+
+      // Create account with password
+      await tx.account.create({
+        data: {
+          userId: user.id,
+          accountId: email,
+          providerId: 'credential',
+          password: hashedPassword,
+        },
+      });
+
+      // Create driver profile
+      const driverProfile = await tx.driverProfile.create({
+        data: {
+          userId: user.id,
+          licenseNumber,
+          licenseExpiryDate: licenseExpiry,
+          insuranceExpiryDate: insuranceExpiry,
+          status: DriverStatus.AVAILABLE,
+        },
+      });
+
+      return {
+        user: {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          phone: user.phone,
+          role: user.role,
+        },
+        driverProfile: {
+          id: driverProfile.id,
+          licenseNumber: driverProfile.licenseNumber,
+          licenseExpiryDate: driverProfile.licenseExpiryDate,
+          insuranceExpiryDate: driverProfile.insuranceExpiryDate,
+          status: driverProfile.status,
+        },
+      };
+    });
+
+    return result;
   }
 }

@@ -21,11 +21,19 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { UserRole, DriverStatus } from '@prisma/client';
 import type { UserPayload } from '../common/types/user-payload.type';
 import { DriverStatsDto } from './dto/driver-stats.dto';
+import { RegisterDriverDto } from './dto/register-driver.dto';
 
 @Controller('drivers')
 @UseGuards(BetterAuthGuard, RolesGuard)
 export class DriversController {
   constructor(private readonly driversService: DriversService) {}
+
+  // Add this endpoint after the existing @Post() endpoint
+  @Post('register')
+  @Roles(UserRole.ADMIN, UserRole.SUPERVISOR)
+  registerDriver(@Body() registerDriverDto: RegisterDriverDto) {
+    return this.driversService.registerDriver(registerDriverDto);
+  }
 
   @Post()
   @Roles(UserRole.ADMIN, UserRole.SUPERVISOR)
