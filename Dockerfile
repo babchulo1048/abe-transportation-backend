@@ -36,6 +36,9 @@ RUN npm prune --production
 # ============================================
 FROM node:20-alpine AS runner
 
+COPY --from=builder --chown=nestjs:nodejs /app/prisma ./prisma
+
+
 # Install openssl for Prisma
 RUN apk add --no-cache openssl
 
