@@ -26,7 +26,7 @@ COPY . .
 RUN npx prisma generate
 
 # Build the NestJS application
-RUN npm run build
+RUN rm -f tsconfig.build.tsbuildinfo && npm run build 
 
 # Remove dev dependencies
 RUN npm prune --production
