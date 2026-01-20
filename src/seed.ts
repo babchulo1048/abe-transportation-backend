@@ -69,10 +69,11 @@ async function main() {
 
   const drivers = [
     {
-      email: 'driver1@luxurytransport.com',
-      name: 'John Driver',
+      // TEST DRIVER - Uses test EMAIL for email notifications
+      email: 'eyoeldemis1048@gmail.com',
+      name: 'Test Driver',
       phone: '+1234567801',
-      license: 'DL-001-2024',
+      license: 'DL-TEST-2024',
     },
     {
       email: 'driver2@luxurytransport.com',
@@ -127,9 +128,10 @@ async function main() {
 
   const customers = [
     {
+      // TEST CUSTOMER - Uses test PHONE for SMS notifications
       email: 'customer1@example.com',
-      name: 'Alice Johnson',
-      phone: '+1234567901',
+      name: 'Test Customer',
+      phone: '+251934931069',
     },
     { email: 'customer2@example.com', name: 'Bob Smith', phone: '+1234567902' },
     {
@@ -202,13 +204,13 @@ async function main() {
   console.log('  Password: Super123!@#');
   console.log('');
   console.log('Drivers:');
-  console.log('  Email:    driver1@luxurytransport.com');
+  console.log('  Email:    eyoeldemis1048@gmail.com (TEST - receives SMS/Email)');
   console.log('  Email:    driver2@luxurytransport.com');
   console.log('  Email:    driver3@luxurytransport.com');
   console.log('  Password: Driver123!@#');
   console.log('');
   console.log('Customers:');
-  console.log('  Email:    customer1@example.com');
+  console.log('  Email:    customer1@example.com (TEST - receives SMS on +251934931069)');
   console.log('  Email:    customer2@example.com');
   console.log('  Email:    customer3@example.com');
   console.log('  Password: Customer123!@#');
