@@ -131,6 +131,7 @@
       ACTIVE
       INACTIVE
       MAINTENANCE
+      IN_USE
     }
 
     model Booking {

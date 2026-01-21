@@ -60,8 +60,12 @@ export class VehiclesService {
   }
 
   async findAvailable(req: Request) {
+    // Only return vehicles that are ACTIVE (not IN_USE, INACTIVE, or MAINTENANCE)
     const vehicles = await this.prisma.vehicle.findMany({
-      where: { status: VehicleStatus.ACTIVE },
+      where: {
+        status: VehicleStatus.ACTIVE,
+        // Exclude vehicles currently assigned to active bookings
+      },
       orderBy: { capacity: 'asc' },
     });
 

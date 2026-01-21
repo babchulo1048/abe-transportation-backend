@@ -9,7 +9,12 @@ import { PrismaService } from '../database/prisma.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { UpdateBookingDto } from './dto/update-booking.dto';
 import { AssignDriverDto } from './dto/assign-driver.dto';
-import { UserRole, BookingStatus, DriverStatus } from '@prisma/client';
+import {
+  UserRole,
+  BookingStatus,
+  DriverStatus,
+  VehicleStatus,
+} from '@prisma/client';
 import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
@@ -239,7 +244,7 @@ export class BookingsService {
       updateBookingDto.pickupDateTime = pickupDate.toISOString();
     }
 
-    // ✅ NEW: Auto-update driver status when booking is completed or cancelled
+    // ✅ Auto-update driver and vehicle status when booking is completed or cancelled
     if (
       updateBookingDto.status === BookingStatus.COMPLETED ||
       updateBookingDto.status === BookingStatus.CANCELLED
@@ -253,6 +258,18 @@ export class BookingsService {
 
         this.logger.log(
           `Driver ${booking.driverId} set to AVAILABLE after booking ${id} ${updateBookingDto.status}`,
+        );
+      }
+
+      // ✅ NEW: Set vehicle back to ACTIVE
+      if (booking.vehicleId) {
+        await this.prisma.vehicle.update({
+          where: { id: booking.vehicleId },
+          data: { status: VehicleStatus.ACTIVE },
+        });
+
+        this.logger.log(
+          `Vehicle ${booking.vehicleId} set to ACTIVE after booking ${id} ${updateBookingDto.status}`,
         );
       }
     }
@@ -353,6 +370,7 @@ export class BookingsService {
     }
 
     // Update booking and driver status in transaction
+    // Update booking, driver status, and vehicle status in transaction
     const [updatedBooking] = await this.prisma.$transaction([
       this.prisma.booking.update({
         where: { id },
@@ -370,7 +388,16 @@ export class BookingsService {
         where: { id: assignDriverDto.driverId },
         data: { status: DriverStatus.ON_TRIP },
       }),
+      // ✅ NEW: Set vehicle to IN_USE
+      this.prisma.vehicle.update({
+        where: { id: booking.vehicleId },
+        data: { status: VehicleStatus.IN_USE },
+      }),
     ]);
+
+    this.logger.log(
+      `Vehicle ${booking.vehicleId} set to IN_USE for booking ${id}`,
+    );
 
     return updatedBooking;
   }
@@ -403,7 +430,7 @@ export class BookingsService {
       throw new BadRequestException('Booking is already cancelled');
     }
 
-    // If driver was assigned, free them up
+    // If driver was assigned, free them up. Also free vehicle.
     const updates: any[] = [
       this.prisma.booking.update({
         where: { id },
@@ -416,6 +443,16 @@ export class BookingsService {
         this.prisma.driverProfile.update({
           where: { id: booking.driverId },
           data: { status: DriverStatus.AVAILABLE },
+        }),
+      );
+    }
+
+    // ✅ NEW: Set vehicle back to ACTIVE
+    if (booking.vehicleId) {
+      updates.push(
+        this.prisma.vehicle.update({
+          where: { id: booking.vehicleId },
+          data: { status: VehicleStatus.ACTIVE },
         }),
       );
     }
