@@ -1,7 +1,7 @@
-  <html>
+<html>
   <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset='utf-8' />
+    <meta name='viewport' content='width=device-width, initial-scale=1.0' />
     <title>Booking Receipt</title>
     <style>
       body {
@@ -59,55 +59,56 @@
     </style>
   </head>
   <body>
-    <div class="header">
+    <div class='header'>
       <h1>Trip Completed - Receipt</h1>
     </div>
-    <div class="content">
+    <div class='content'>
       <p>Hello <strong>{{passengerName}}</strong>,</p>
-      <p>Thank you for choosing Luxury Transportation! Your trip has been completed.</p>
+      <p>Thank you for choosing Abe Town Car Service! Your trip has been
+        completed.</p>
 
-      <div class="receipt">
-        <div class="receipt-header">
+      <div class='receipt'>
+        <div class='receipt-header'>
           <h2>RECEIPT</h2>
           <p><strong>Confirmation ID:</strong> {{confirmationId}}</p>
           <p><strong>Date:</strong> {{completedDate}}</p>
         </div>
 
         <h3>Trip Details</h3>
-        <div class="line-item">
+        <div class='line-item'>
           <span>Pickup Location:</span>
           <span>{{pickupAddress}}</span>
         </div>
-        <div class="line-item">
+        <div class='line-item'>
           <span>Drop-off Location:</span>
           <span>{{dropoffAddress}}</span>
         </div>
-        <div class="line-item">
+        <div class='line-item'>
           <span>Distance:</span>
           <span>{{distance}} miles</span>
         </div>
-        <div class="line-item">
+        <div class='line-item'>
           <span>Duration:</span>
           <span>{{duration}}</span>
         </div>
 
         <h3>Payment Details</h3>
-        <div class="line-item">
+        <div class='line-item'>
           <span>Base Fare:</span>
           <span>${{baseFare}}</span>
         </div>
-        <div class="line-item">
+        <div class='line-item'>
           <span>Distance Charge ({{distance}} mi × ${{perMileRate}}):</span>
           <span>${{distanceCharge}}</span>
         </div>
         {{#if tip}}
-        <div class="line-item">
-          <span>Tip:</span>
-          <span>${{tip}}</span>
-        </div>
+          <div class='line-item'>
+            <span>Tip:</span>
+            <span>${{tip}}</span>
+          </div>
         {{/if}}
 
-        <div class="total">
+        <div class='total'>
           <span>TOTAL PAID:</span>
           <span>${{totalFare}}</span>
         </div>
@@ -119,12 +120,12 @@
       <p>We hope you enjoyed your ride! Your feedback is important to us.</p>
       <p>Looking forward to serving you again soon.</p>
 
-      <p><strong>The Luxury Transportation Team</strong></p>
+      <p><strong>The Abe Town Car Service Team</strong></p>
     </div>
-    <div class="footer">
-      <p>© 2026 Luxury Transportation. All rights reserved.</p>
-      <p>Support: support@luxurytransport.com | Phone: +1-234-567-8900</p>
+    <div class='footer'>
+      <p>© 2026 Abe Town Car Service. All rights reserved.</p>
+      <p>Support: support@abetowncar.com | Phone: +1-234-567-8900</p>
       <p>This is your official receipt. Please keep it for your records.</p>
     </div>
   </body>
-  </html>
+</html>

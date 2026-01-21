@@ -40,7 +40,7 @@ export class SquareService {
         locationId: this.locationId,
         externalDetails: {
           type: 'OTHER',
-          source: 'Luxury Transportation Booking System',
+          source: 'Abe Town Car Service Booking System',
           sourceFeeMoney: {
             amount: BigInt(0),
             currency: currency as Currency,

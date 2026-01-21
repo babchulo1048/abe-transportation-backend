@@ -54,8 +54,6 @@ export class CreateBookingDto {
   @MaxLength(1000)
   specialInstructions?: string;
 
-  // ADD THIS NEW FIELD
-  @IsOptional()
   @IsUUID()
   vehicleId?: string;
 }

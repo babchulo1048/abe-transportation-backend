@@ -25,7 +25,7 @@ export class NotificationsController {
       <div style="font-family: Arial, sans-serif; padding: 20px;">
         <h2>Test Email</h2>
         <p>${body.message}</p>
-        <p><i>This is a test email from Luxury Transportation Backend</i></p>
+        <p><i>This is a test email from Abe Town Car Service Backend</i></p>
       </div>
     `;
     return this.emailService.sendCustomEmail(body.email, body.subject, html);

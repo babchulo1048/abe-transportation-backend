@@ -45,6 +45,40 @@ export class UsersService {
     };
   }
 
+  async findCustomers(page: number = 1, limit: number = 10) {
+    const skip = (page - 1) * limit;
+
+    const [customers, total] = await Promise.all([
+      this.prisma.user.findMany({
+        where: { role: UserRole.CUSTOMER },
+        skip,
+        take: limit,
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          phone: true,
+          role: true,
+          emailVerified: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
+      this.prisma.user.count({ where: { role: UserRole.CUSTOMER } }),
+    ]);
+
+    return {
+      data: customers,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
   async findOne(
     id: string,
     requestingUserId: string,

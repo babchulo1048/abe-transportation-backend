@@ -29,6 +29,15 @@ export class UsersController {
     return this.usersService.findAll(page, limit);
   }
 
+  @Get('customers')
+  @Roles(UserRole.ADMIN, UserRole.SUPERVISOR)
+  findCustomers(
+    @Query('page', new ParseIntPipe({ optional: true })) page?: number,
+    @Query('limit', new ParseIntPipe({ optional: true })) limit?: number,
+  ) {
+    return this.usersService.findCustomers(page, limit);
+  }
+
   @Get(':id')
   findOne(@Param('id') id: string, @CurrentUser() user: UserPayload) {
     return this.usersService.findOne(id, user.id, user.role);

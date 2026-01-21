@@ -4,7 +4,7 @@ export class SmsTemplates {
     pickupAddress: string,
     pickupDateTime: string,
   ): string {
-    return `Booking confirmed! ID: ${confirmationId}. Pickup: ${pickupAddress} at ${pickupDateTime}. Thank you for choosing Luxury Transportation.`;
+    return `Booking confirmed! ID: ${confirmationId}. Pickup: ${pickupAddress} at ${pickupDateTime}. Thank you for choosing Abe Town Car Service.`;
   }
 
   static driverAssigned(

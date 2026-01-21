@@ -21,7 +21,7 @@ export const envValidationSchema = Joi.object({
     'string.email': 'Valid email address is required',
     'any.required': 'Email From address is required',
   }),
-  EMAIL_FROM_NAME: Joi.string().default('Luxury Transportation'),
+  EMAIL_FROM_NAME: Joi.string().default('Abe Town Car Service'),
   EMAIL_ENABLED: Joi.string().default('true'),
 
   // Google Maps API Key - REQUIRED

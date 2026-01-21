@@ -15,7 +15,7 @@ export class ResendService {
     this.fromEmail = this.configService.get<string>('EMAIL_FROM') || '';
     this.fromName =
       this.configService.get<string>('EMAIL_FROM_NAME') ||
-      'Luxury Transportation';
+      'Abe Town Car Service';
     this.emailEnabled =
       this.configService.get<string>('EMAIL_ENABLED') === 'true';
 
@@ -55,7 +55,9 @@ export class ResendService {
         text: text,
       });
 
-      this.logger.log(`Email sent successfully to ${to}. ID: ${result.data?.id}`);
+      this.logger.log(
+        `Email sent successfully to ${to}. ID: ${result.data?.id}`,
+      );
       return result;
     } catch (error) {
       this.logger.error(`Failed to send email to ${to}`, error);

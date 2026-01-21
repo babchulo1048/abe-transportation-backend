@@ -12,7 +12,7 @@ export class EmailService {
     const html = EmailTemplates.welcomeEmail({ name, email });
     return this.resendService.sendEmail(
       email,
-      'Welcome to Luxury Transportation! 🚗',
+      'Welcome to Abe Town Car Service! 🚗',
       html,
     );
   }
@@ -96,7 +96,7 @@ export class EmailService {
     const html = EmailTemplates.passwordReset({ name, resetLink });
     return this.resendService.sendEmail(
       email,
-      'Password Reset Request - Luxury Transportation',
+      'Password Reset Request - Abe Town Car Service',
       html,
     );
   }

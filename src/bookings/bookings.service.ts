@@ -319,6 +319,13 @@ export class BookingsService {
       );
     }
 
+    // Check if booking has a vehicle assigned
+    if (!booking.vehicleId) {
+      throw new BadRequestException(
+        'Booking does not have a vehicle assigned. Vehicle must be selected during booking creation.',
+      );
+    }
+
     // Check if driver exists and is available
     const driver = await this.prisma.driverProfile.findUnique({
       where: { id: assignDriverDto.driverId },
@@ -332,9 +339,9 @@ export class BookingsService {
       throw new BadRequestException('Driver is not available');
     }
 
-    // Check if vehicle exists
+    // Verify the vehicle is still active
     const vehicle = await this.prisma.vehicle.findUnique({
-      where: { id: assignDriverDto.vehicleId },
+      where: { id: booking.vehicleId },
     });
 
     if (!vehicle) {
@@ -351,7 +358,6 @@ export class BookingsService {
         where: { id },
         data: {
           driverId: assignDriverDto.driverId,
-          vehicleId: assignDriverDto.vehicleId,
           status: BookingStatus.ASSIGNED,
         },
         include: {
@@ -365,39 +371,6 @@ export class BookingsService {
         data: { status: DriverStatus.ON_TRIP },
       }),
     ]);
-
-    // Fetch complete booking data for SMS notification
-    const bookingForNotification = await this.prisma.booking.findUnique({
-      where: { id },
-      include: {
-        driver: {
-          select: {
-            user: {
-              select: {
-                name: true,
-                phone: true,
-              },
-            },
-          },
-        },
-        vehicle: {
-          select: {
-            make: true,
-            model: true,
-            licensePlate: true,
-          },
-        },
-      },
-    });
-
-    this.notificationsService
-      .notifyDriverAssigned(bookingForNotification)
-      .catch((error) => {
-        this.logger.error(
-          'Failed to send driver assignment notification',
-          error,
-        );
-      });
 
     return updatedBooking;
   }
