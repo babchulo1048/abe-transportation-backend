@@ -6,6 +6,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
+import { PricingService } from '../pricing/pricing.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { UpdateBookingDto } from './dto/update-booking.dto';
 import { AssignDriverDto } from './dto/assign-driver.dto';
@@ -23,67 +24,158 @@ export class BookingsService {
 
   constructor(
     private prisma: PrismaService,
+    private pricingService: PricingService,
     private notificationsService: NotificationsService,
   ) {}
 
+  // async create(createBookingDto: CreateBookingDto, userId: string) {
+  //   // Generate confirmation ID
+  //   const confirmationId = `BK-${Date.now()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+
+  //   // ✅ Calculate fare using pricing service
+  //   let calculatedFare: number | null = null;
+  //   try {
+  //     const quoteResult = await this.pricingService.calculateQuote({
+  //       pickupAddress: createBookingDto.pickupAddress,
+  //       dropoffAddress: createBookingDto.dropoffAddress,
+  //       type: createBookingDto.type,
+  //       hours: createBookingDto.hours,
+  //     });
+  //     calculatedFare = quoteResult.totalFare;
+  //     this.logger.log(`Calculated fare for booking: $${calculatedFare}`);
+  //   } catch (error) {
+  //     this.logger.warn(
+  //       `Failed to calculate fare: ${error.message}. Booking will be created without fare.`,
+  //     );
+  //     // Continue creating booking even if pricing fails
+  //   }
+
+  //   const booking = await this.prisma.booking.create({
+  //     data: {
+  //       ...createBookingDto,
+  //       userId: userId,
+  //       confirmationId,
+  //       status: 'PENDING',
+  //       pickupDateTime: new Date(createBookingDto.pickupDateTime),
+  //       calculatedFare, // ✅ Include calculated fare
+  //     },
+  //     include: {
+  //       user: {
+  //         select: {
+  //           name: true,
+  //           email: true,
+  //         },
+  //       },
+  //       driver: {
+  //         select: {
+  //           user: {
+  //             select: {
+  //               name: true,
+  //             },
+  //           },
+  //         },
+  //       },
+  //       vehicle: {
+  //         select: {
+  //           make: true,
+  //           model: true,
+  //         },
+  //       },
+  //     },
+  //   });
+
+  //   return booking;
+  // }
   async create(createBookingDto: CreateBookingDto, userId: string | null) {
-    // Validate pickup date is in the future
-    const pickupDate = new Date(createBookingDto.pickupDateTime);
-    if (pickupDate <= new Date()) {
-      throw new BadRequestException('Pickup date must be in the future');
+    // Generate confirmation ID
+    const confirmationId = `BK-${Date.now()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+
+    // ✅ Calculate fare using pricing service
+    let calculatedFare: number | null = null;
+    try {
+      const quoteResult = await this.pricingService.calculateQuote({
+        pickupAddress: createBookingDto.pickupAddress,
+        dropoffAddress: createBookingDto.dropoffAddress,
+        type: createBookingDto.type,
+        hours: createBookingDto.hours,
+      });
+      calculatedFare = quoteResult.totalFare;
+      this.logger.log(`Calculated fare for booking: $${calculatedFare}`);
+    } catch (error) {
+      this.logger.warn(
+        `Failed to calculate fare: ${error.message}. Booking will be created without fare.`,
+      );
     }
 
-    // Generate unique confirmation ID
-    const confirmationId = this.generateConfirmationId();
-
-    // Handle guest vs authenticated user
-    let finalUserId: string;
-
-    if (userId) {
-      // User is authenticated, use their ID
-      finalUserId = userId;
-    } else {
-      // Guest booking - create or find guest user
-      const guestEmail =
-        createBookingDto.passengerEmail || `guest-${Date.now()}@temp.com`;
-
-      const guestUser = await this.prisma.user.upsert({
-        where: { email: guestEmail },
-        update: {
-          name: createBookingDto.passengerName,
-          phone: createBookingDto.passengerPhone,
-        },
-        create: {
-          email: guestEmail,
-          name: createBookingDto.passengerName,
-          phone: createBookingDto.passengerPhone,
-          role: UserRole.CUSTOMER,
-          emailVerified: false,
-        },
+    // ✅ If no userId, create or find a guest user based on email
+    let finalUserId = userId;
+    if (!finalUserId && createBookingDto.passengerEmail) {
+      // Try to find existing user by email
+      let guestUser = await this.prisma.user.findUnique({
+        where: { email: createBookingDto.passengerEmail },
       });
+
+      // If not found, create a new guest user
+      if (!guestUser) {
+        guestUser = await this.prisma.user.create({
+          data: {
+            email: createBookingDto.passengerEmail,
+            name: createBookingDto.passengerName,
+            phone: createBookingDto.passengerPhone,
+            role: 'CUSTOMER',
+            emailVerified: false,
+          },
+        });
+        this.logger.log(`Created guest user: ${guestUser.email}`);
+      }
       finalUserId = guestUser.id;
+    }
+
+    // Ensure we have a userId
+    if (!finalUserId) {
+      throw new BadRequestException('User ID or passenger email is required');
     }
 
     const booking = await this.prisma.booking.create({
       data: {
-        ...createBookingDto,
+        type: createBookingDto.type,
+        passengerName: createBookingDto.passengerName,
+        passengerPhone: createBookingDto.passengerPhone,
+        passengerEmail: createBookingDto.passengerEmail,
+        pickupAddress: createBookingDto.pickupAddress,
+        dropoffAddress: createBookingDto.dropoffAddress,
+        pickupDateTime: new Date(createBookingDto.pickupDateTime),
+        hours: createBookingDto.hours,
+        specialInstructions: createBookingDto.specialInstructions,
+        vehicleId: createBookingDto.vehicleId,
         userId: finalUserId,
         confirmationId,
-        pickupDateTime: pickupDate,
+        status: 'PENDING',
+        calculatedFare,
       },
       include: {
         user: {
           select: {
-            id: true,
             name: true,
             email: true,
           },
         },
+        driver: {
+          select: {
+            user: {
+              select: {
+                name: true,
+              },
+            },
+          },
+        },
+        vehicle: {
+          select: {
+            make: true,
+            model: true,
+          },
+        },
       },
-    });
-
-    this.notificationsService.notifyBookingCreated(booking).catch((error) => {
-      this.logger.error('Failed to send booking notification', error);
     });
 
     return booking;
@@ -398,6 +490,39 @@ export class BookingsService {
     this.logger.log(
       `Vehicle ${booking.vehicleId} set to IN_USE for booking ${id}`,
     );
+
+    // ✅ Send notification to customer and driver
+    // Need to fetch full booking with all relations for notification
+    const fullBooking = await this.prisma.booking.findUnique({
+      where: { id },
+      include: {
+        user: { select: { name: true, email: true } },
+        driver: {
+          select: {
+            user: { select: { name: true, phone: true, email: true } },
+            licenseNumber: true,
+          },
+        },
+        vehicle: {
+          select: {
+            make: true,
+            model: true,
+            color: true,
+            licensePlate: true,
+          },
+        },
+      },
+    });
+
+    // Send notifications (don't await - fire and forget)
+    this.notificationsService
+      .notifyDriverAssigned(fullBooking)
+      .catch((error) => {
+        this.logger.error(
+          'Failed to send driver assignment notification',
+          error,
+        );
+      });
 
     return updatedBooking;
   }

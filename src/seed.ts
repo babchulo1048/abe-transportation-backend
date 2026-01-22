@@ -204,13 +204,17 @@ async function main() {
   console.log('  Password: Super123!@#');
   console.log('');
   console.log('Drivers:');
-  console.log('  Email:    eyoeldemis1048@gmail.com (TEST - receives SMS/Email)');
+  console.log(
+    '  Email:    eyoeldemis1048@gmail.com (TEST - receives SMS/Email)',
+  );
   console.log('  Email:    driver2@luxurytransport.com');
   console.log('  Email:    driver3@luxurytransport.com');
   console.log('  Password: Driver123!@#');
   console.log('');
   console.log('Customers:');
-  console.log('  Email:    customer1@example.com (TEST - receives SMS on +251934931069)');
+  console.log(
+    '  Email:    customer1@example.com (TEST - receives SMS on +251934931069)',
+  );
   console.log('  Email:    customer2@example.com');
   console.log('  Email:    customer3@example.com');
   console.log('  Password: Customer123!@#');

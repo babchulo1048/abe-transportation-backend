@@ -42,7 +42,6 @@ export class RolesGuard implements CanActivate {
   }
 }
 
-                                    
 // │  USER MAKES REQUEST                                                          │
 // │  ↓                                                                           │
 // │  1. Request arrives at NestJS                                                │
@@ -63,4 +62,4 @@ export class RolesGuard implements CanActivate {
 // │     └── Controller method executes                                           │
 // │                                                                              │
 // │  5. Response sent to user                                                    │
-// │                                      
+// │
