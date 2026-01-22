@@ -9,6 +9,7 @@ import { SquareService } from './square.service';
 import { CreatePaymentDto } from './dto/create-payment.dto';
 import { PaymentStatus } from '@prisma/client';
 import { ConfigService } from '@nestjs/config';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class PaymentsService {
@@ -18,6 +19,7 @@ export class PaymentsService {
     private prisma: PrismaService,
     private squareService: SquareService,
     private configService: ConfigService,
+    private notificationsService: NotificationsService,
   ) {}
 
   getSquareApplicationId(): string {
@@ -300,6 +302,57 @@ export class PaymentsService {
         limit,
         totalPages: Math.ceil(total / limit),
       },
+    };
+  }
+
+  // PAY LATER
+  async sendPaymentLink(paymentId: string, websiteUrl?: string) {
+    const payment = await this.prisma.payment.findUnique({
+      where: { id: paymentId },
+      include: {
+        booking: true,
+      },
+    });
+
+    if (!payment) {
+      throw new NotFoundException('Payment not found');
+    }
+
+    if (payment.status === PaymentStatus.PAID) {
+      throw new BadRequestException('Payment already completed');
+    }
+
+    if (!payment.booking.passengerEmail) {
+      throw new BadRequestException('No email address for this booking');
+    }
+
+    // Generate payment link
+    const baseUrl =
+      websiteUrl ||
+      this.configService.get('WEBSITE_URL') ||
+      'http://localhost:5173';
+    const paymentLink = `${baseUrl}/pay/${paymentId}`;
+
+    // Send email with payment link
+    await this.notificationsService.sendPaymentLinkEmail({
+      email: payment.booking.passengerEmail,
+      passengerName: payment.booking.passengerName,
+      confirmationId: payment.booking.confirmationId,
+      pickupAddress: payment.booking.pickupAddress,
+      dropoffAddress: payment.booking.dropoffAddress || undefined,
+      pickupDateTime: new Date(payment.booking.pickupDateTime).toLocaleString(),
+      amount: payment.amount,
+      paymentLink,
+    });
+
+    this.logger.log(
+      `Payment link sent to ${payment.booking.passengerEmail} for payment ${paymentId}`,
+    );
+
+    return {
+      message: 'Payment link sent successfully',
+      email: payment.booking.passengerEmail,
+      paymentLink,
     };
   }
 }
