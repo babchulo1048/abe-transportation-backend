@@ -60,6 +60,29 @@ export class EmailService {
       html,
     );
   }
+  async sendDriverAssignmentToDriver(
+    email: string,
+    assignmentData: {
+      driverName: string;
+      confirmationId: string;
+      passengerName: string;
+      passengerPhone: string;
+      pickupAddress: string;
+      dropoffAddress: string;
+      pickupDateTime: string;
+      vehicleMake: string;
+      vehicleModel: string;
+      vehiclePlate: string;
+      specialInstructions?: string;
+    },
+  ): Promise<any> {
+    const html = EmailTemplates.driverAssignmentToDriver(assignmentData);
+    return this.resendService.sendEmail(
+      email,
+      `New Assignment - ${assignmentData.confirmationId}`,
+      html,
+    );
+  }
 
   async sendBookingReceipt(
     email: string,

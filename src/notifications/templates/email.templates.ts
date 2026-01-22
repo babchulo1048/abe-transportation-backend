@@ -69,4 +69,81 @@ export class EmailTemplates {
     const template = this.compileTemplate('password-reset');
     return template(data);
   }
+
+  static driverAssignmentToDriver(data: {
+    driverName: string;
+    confirmationId: string;
+    passengerName: string;
+    passengerPhone: string;
+    pickupAddress: string;
+    dropoffAddress: string;
+    pickupDateTime: string;
+    vehicleMake: string;
+    vehicleModel: string;
+    vehiclePlate: string;
+    specialInstructions?: string;
+  }): string {
+    return `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>New Assignment</title>
+      </head>
+      <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+        <div style="background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); padding: 30px; text-align: center; border-radius: 10px 10px 0 0;">
+          <h1 style="color: #d4af37; margin: 0; font-size: 28px;">🚗 New Assignment</h1>
+        </div>
+        
+        <div style="background: #f8f9fa; padding: 30px; border-radius: 0 0 10px 10px;">
+          <p style="font-size: 18px;">Hello <strong>${data.driverName}</strong>,</p>
+          
+          <p>You have been assigned a new trip!</p>
+          
+          <div style="background: white; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #d4af37;">
+            <h3 style="margin-top: 0; color: #1a1a2e;">Booking Details</h3>
+            <p><strong>Confirmation:</strong> ${data.confirmationId}</p>
+            <p><strong>Pickup:</strong> ${data.pickupDateTime}</p>
+          </div>
+
+          <div style="background: white; padding: 20px; border-radius: 8px; margin: 20px 0;">
+            <h3 style="margin-top: 0; color: #1a1a2e;">📍 Route</h3>
+            <p><strong>Pickup:</strong> ${data.pickupAddress}</p>
+            <p><strong>Dropoff:</strong> ${data.dropoffAddress}</p>
+          </div>
+          
+          <div style="background: white; padding: 20px; border-radius: 8px; margin: 20px 0;">
+            <h3 style="margin-top: 0; color: #1a1a2e;">👤 Passenger</h3>
+            <p><strong>Name:</strong> ${data.passengerName}</p>
+            <p><strong>Phone:</strong> <a href="tel:${data.passengerPhone}">${data.passengerPhone}</a></p>
+          </div>
+
+          <div style="background: white; padding: 20px; border-radius: 8px; margin: 20px 0;">
+            <h3 style="margin-top: 0; color: #1a1a2e;">🚘 Vehicle</h3>
+            <p><strong>${data.vehicleMake} ${data.vehicleModel}</strong></p>
+            <p>Plate: ${data.vehiclePlate}</p>
+          </div>
+
+          ${
+            data.specialInstructions
+              ? `
+          <div style="background: #fff3cd; padding: 20px; border-radius: 8px; margin: 20px 0;">
+            <h3 style="margin-top: 0; color: #856404;">📝 Special Instructions</h3>
+            <p>${data.specialInstructions}</p>
+          </div>
+          `
+              : ''
+          }
+          
+          <p style="margin-top: 30px; color: #666;">Please arrive at the pickup location on time. Contact the passenger if needed.</p>
+        </div>
+        
+        <div style="text-align: center; padding: 20px; color: #666; font-size: 12px;">
+          <p>© 2026 Abe Town Car Service. All rights reserved.</p>
+        </div>
+      </body>
+      </html>
+    `;
+  }
 }

@@ -134,53 +134,92 @@ export class NotificationsService {
   }
 
   async notifyDriverAssigned(booking: any): Promise<void> {
-    try {
-      const pickupDateTime = new Date(booking.pickupDateTime).toLocaleString();
-      const vehicleInfo = `${booking.vehicle.make} ${booking.vehicle.model} (${booking.vehicle.licensePlate})`;
+    const pickupDateTime = new Date(booking.pickupDateTime).toLocaleString();
+    const vehicleInfo = `${booking.vehicle?.make} ${booking.vehicle?.model} (${booking.vehicle?.licensePlate})`;
 
-      // Send SMS to customer
-      await this.smsService.sendDriverAssignedToCustomer(
+    // Send SMS to customer (independent - don't block email)
+    this.smsService
+      .sendDriverAssignedToCustomer(
         booking.passengerPhone,
         booking.confirmationId,
-        booking.driver.user.name,
+        booking.driver?.user?.name || 'Your driver',
         vehicleInfo,
-        booking.driver.user.phone,
-      );
-
-      // Send SMS to driver
-      await this.smsService.sendDriverAssignedToDriver(
-        booking.driver.user.phone,
-        booking.confirmationId,
-        booking.pickupAddress,
-        pickupDateTime,
-        booking.passengerName,
-        booking.passengerPhone,
-      );
-
-      // Send Email to customer
-      await this.emailService.sendDriverAssignment(booking.passengerEmail, {
-        passengerName: booking.passengerName,
-        confirmationId: booking.confirmationId,
-        driverName: booking.driver.user.name,
-        driverPhone: booking.driver.user.phone,
-        licenseNumber: booking.driver.licenseNumber,
-        vehicleMake: booking.vehicle.make,
-        vehicleModel: booking.vehicle.model,
-        vehicleColor: booking.vehicle.color,
-        vehiclePlate: booking.vehicle.licensePlate,
-        pickupAddress: booking.pickupAddress,
-        pickupDateTime: pickupDateTime,
+        booking.driver?.user?.phone || '',
+      )
+      .catch((error) => {
+        this.logger.error('Failed to send SMS to customer', error.message);
       });
 
-      this.logger.log(
-        `Driver assignment notifications sent for ${booking.confirmationId}`,
-      );
-    } catch (error) {
-      this.logger.error(
-        'Failed to send driver assignment notifications',
-        error,
-      );
+    // Send SMS to driver (independent)
+    if (booking.driver?.user?.phone) {
+      this.smsService
+        .sendDriverAssignedToDriver(
+          booking.driver.user.phone,
+          booking.confirmationId,
+          booking.pickupAddress,
+          pickupDateTime,
+          booking.passengerName,
+          booking.passengerPhone,
+        )
+        .catch((error) => {
+          this.logger.error('Failed to send SMS to driver', error.message);
+        });
     }
+
+    // Send Email to customer (independent)
+    if (booking.passengerEmail) {
+      this.emailService
+        .sendDriverAssignment(booking.passengerEmail, {
+          passengerName: booking.passengerName,
+          confirmationId: booking.confirmationId,
+          driverName: booking.driver?.user?.name || 'Your driver',
+          driverPhone: booking.driver?.user?.phone || '',
+          licenseNumber: booking.driver?.licenseNumber || '',
+          vehicleMake: booking.vehicle?.make || '',
+          vehicleModel: booking.vehicle?.model || '',
+          vehicleColor: booking.vehicle?.color || '',
+          vehiclePlate: booking.vehicle?.licensePlate || '',
+          pickupAddress: booking.pickupAddress,
+          pickupDateTime: pickupDateTime,
+        })
+        .then(() => {
+          this.logger.log(
+            `Driver assignment email sent for ${booking.confirmationId}`,
+          );
+        })
+        .catch((error) => {
+          this.logger.error('Failed to send email to customer', error.message);
+        });
+    }
+
+    if (booking.driver?.user?.email) {
+      this.emailService
+        .sendDriverAssignmentToDriver(booking.driver.user.email, {
+          driverName: booking.driver?.user?.name || 'Driver',
+          confirmationId: booking.confirmationId,
+          passengerName: booking.passengerName,
+          passengerPhone: booking.passengerPhone,
+          pickupAddress: booking.pickupAddress,
+          dropoffAddress: booking.dropoffAddress,
+          pickupDateTime: pickupDateTime,
+          vehicleMake: booking.vehicle?.make || '',
+          vehicleModel: booking.vehicle?.model || '',
+          vehiclePlate: booking.vehicle?.licensePlate || '',
+          specialInstructions: booking.specialInstructions,
+        })
+        .then(() => {
+          this.logger.log(
+            `Driver assignment email sent to driver for ${booking.confirmationId}`,
+          );
+        })
+        .catch((error) => {
+          this.logger.error('Failed to send email to driver', error.message);
+        });
+    }
+
+    this.logger.log(
+      `Driver assignment notifications triggered for ${booking.confirmationId}`,
+    );
   }
 
   async notifyBookingCancelled(booking: any): Promise<void> {
