@@ -254,4 +254,37 @@ export class NotificationsService {
       this.logger.error('Failed to send welcome email', error);
     }
   }
+
+  async sendPaymentLinkEmail(data: {
+    email: string;
+    passengerName: string;
+    confirmationId: string;
+    pickupAddress: string;
+    dropoffAddress?: string;
+    pickupDateTime: string;
+    amount: number;
+    paymentLink: string;
+  }): Promise<void> {
+    try {
+      await this.emailService.sendPaymentLink(data.email, {
+        passengerName: data.passengerName,
+        confirmationId: data.confirmationId,
+        pickupAddress: data.pickupAddress,
+        dropoffAddress: data.dropoffAddress,
+        pickupDateTime: data.pickupDateTime,
+        amount: data.amount,
+        paymentLink: data.paymentLink,
+      });
+
+      this.logger.log(
+        `Payment link email sent to ${data.email} for ${data.confirmationId}`,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Failed to send payment link email to ${data.email}`,
+        error.message,
+      );
+      throw error;
+    }
+  }
 }

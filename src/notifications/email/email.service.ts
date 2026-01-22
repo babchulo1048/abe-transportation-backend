@@ -84,6 +84,26 @@ export class EmailService {
     );
   }
 
+  async sendPaymentLink(
+    email: string,
+    paymentData: {
+      passengerName: string;
+      confirmationId: string;
+      pickupAddress: string;
+      dropoffAddress?: string;
+      pickupDateTime: string;
+      amount: number;
+      paymentLink: string;
+    },
+  ): Promise<any> {
+    const html = EmailTemplates.paymentLinkEmail(paymentData);
+    return this.resendService.sendEmail(
+      email,
+      `Complete Your Payment - ${paymentData.confirmationId}`,
+      html,
+    );
+  }
+
   async sendBookingReceipt(
     email: string,
     receiptData: {

@@ -60,8 +60,8 @@ export class PaymentsController {
     return this.paymentsService.findByBooking(bookingId);
   }
 
+  @Public()
   @Get(':id')
-  @Roles(UserRole.ADMIN, UserRole.SUPERVISOR)
   findOne(@Param('id') id: string) {
     return this.paymentsService.findOne(id);
   }
@@ -73,5 +73,14 @@ export class PaymentsController {
     @Query('limit', new ParseIntPipe({ optional: true })) limit?: number,
   ) {
     return this.paymentsService.findAll(page, limit);
+  }
+
+  @Public()
+  @Post(':id/send-payment-link')
+  async sendPaymentLink(
+    @Param('id') id: string,
+    @Body() body: { websiteUrl?: string },
+  ) {
+    return this.paymentsService.sendPaymentLink(id, body.websiteUrl);
   }
 }
