@@ -1,112 +1,362 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from '../database/prisma.service';
-import { DistanceService } from './distance.service';
-import { CalculateQuoteDto } from './dto/calculate-quote.dto';
-import { UpdatePricingSettingsDto } from './dto/update-pricing-settings.dto';
-import { BookingType } from '@prisma/client';
+import { Injectable, BadRequestException } from '@nestjs/common';
+import {
+  VehicleType,
+  TIER_THRESHOLDS,
+  STANDARD_BASE_RATES,
+  PAE_BASE_RATES,
+  MID_TIER_RATE,
+  REGIONAL_RATE,
+  LONG_DISTANCE_RATES,
+  ADMIN_FEE,
+  SERVICE_CHARGE_PERCENTAGE,
+  AFTER_HOURS_SURCHARGE,
+  AFTER_HOURS_START,
+  AFTER_HOURS_END,
+  HOLIDAY_SURCHARGE,
+  HOLIDAYS,
+  MEET_AND_GREET_FEE,
+  CHILD_SEAT_FEE,
+  BOOSTER_SEAT_FEE,
+  HOURLY_RATES,
+  MINIMUM_HOURS,
+  CRUISE_FLAT_RATES,
+  SPECIAL_EVENTS_PREMIUM,
+  PAE_AIRPORTS,
+} from './constants/pricing.constants';
+import {
+  PricingInput,
+  PricingBreakdown,
+  TierCalculation,
+} from './interfaces/pricing.interface';
 
 @Injectable()
 export class PricingService {
-  constructor(
-    private prisma: PrismaService,
-    private distanceService: DistanceService,
-  ) {}
+  /**
+   * Main entry point for calculating a quote
+   */
+  calculateQuote(input: PricingInput): PricingBreakdown {
+    const vehicleType = this.normalizeVehicleType(input.vehicleType);
+    const isPAE = this.isPAEAirport(input.airportCode);
+    const rateType = isPAE ? 'PAE' : 'STANDARD';
 
-  async calculateQuote(dto: CalculateQuoteDto) {
-    const settings = await this.getOrCreateSettings();
+    let baseFareResult: TierCalculation;
 
-    if (dto.type === BookingType.AIRPORT_TRANSFER) {
-      return this.calculateAirportTransferQuote(
-        dto.pickupAddress!,
-        dto.dropoffAddress!,
-        settings,
-      );
-    } else {
-      return this.calculateHourlyCharterQuote(dto.hours!, settings);
+    switch (input.serviceType) {
+      case 'AIRPORT_TRANSFER':
+      case 'POINT_TO_POINT':
+        baseFareResult = this.calculateTieredFare(
+          input.distance,
+          vehicleType,
+          isPAE,
+        );
+        break;
+
+      case 'CRUISE_LEISURE':
+        baseFareResult = this.calculateCruiseFare(input.distance, vehicleType);
+        break;
+
+      case 'SPECIAL_EVENTS':
+        baseFareResult = this.calculateSpecialEventsFare(
+          input.distance,
+          vehicleType,
+          isPAE,
+        );
+        break;
+
+      case 'AS_DIRECTED_HOURLY':
+        baseFareResult = this.calculateHourlyFare(
+          input.hours || MINIMUM_HOURS,
+          vehicleType,
+        );
+        break;
+
+      default:
+        throw new BadRequestException(
+          `Unknown service type: ${input.serviceType}`,
+        );
     }
-  }
 
-  private async calculateAirportTransferQuote(
-    pickupAddress: string,
-    dropoffAddress: string,
-    settings: any,
-  ) {
-    // Get distance from Google Maps or simulator
-    const distance = await this.distanceService.calculateDistance(
-      pickupAddress,
-      dropoffAddress,
+    // Calculate surcharges
+    const afterHoursSurcharge = this.calculateAfterHoursSurcharge(
+      input.pickupTime,
+    );
+    const holidaySurcharge = this.calculateHolidaySurcharge(input.pickupDate);
+
+    // Calculate add-ons
+    const meetAndGreetFee = input.meetAndGreet ? MEET_AND_GREET_FEE : 0;
+    const childSeatFees = this.calculateChildSeatFees(
+      input.childSeatRearFacing,
+      input.childSeatForwardFacing,
+    );
+    const boosterSeatFee = (input.boosterSeat || 0) * BOOSTER_SEAT_FEE;
+
+    // Calculate totals
+    const subtotal = baseFareResult.subtotal;
+    const serviceCharge = this.roundToTwo(subtotal * SERVICE_CHARGE_PERCENTAGE);
+    const adminFee = ADMIN_FEE;
+
+    const estimatedTotal = this.roundToTwo(
+      subtotal +
+        serviceCharge +
+        adminFee +
+        afterHoursSurcharge +
+        holidaySurcharge +
+        meetAndGreetFee +
+        childSeatFees +
+        boosterSeatFee,
     );
 
-    const baseFare = settings.baseFare;
-    const perMileRate = settings.perMileRate;
-    const distanceCost = distance * perMileRate;
-    const totalFare = baseFare + distanceCost;
-
     return {
-      type: BookingType.AIRPORT_TRANSFER,
-      pickupAddress,
-      dropoffAddress,
-      distance,
-      baseFare,
-      perMileRate,
-      distanceCost: Math.round(distanceCost * 100) / 100,
-      totalFare: Math.round(totalFare * 100) / 100,
-      breakdown: {
-        baseFare: `$${baseFare.toFixed(2)}`,
-        distance: `${distance} miles × $${perMileRate.toFixed(2)}/mile = $${distanceCost.toFixed(2)}`,
-        total: `$${totalFare.toFixed(2)}`,
-      },
+      baseFare: baseFareResult.subtotal,
+      tierApplied: baseFareResult.tier,
+      distanceMiles: input.distance || 0,
+      serviceCharge,
+      adminFee,
+      bookingAdminFee: adminFee, // Alias for backward compatibility
+      afterHoursSurcharge,
+      holidaySurcharge,
+      meetAndGreetFee,
+      childSeatFees,
+      boosterSeatFee,
+      subtotal,
+      estimatedTotal,
+      vehicleType: vehicleType,
+      serviceType: input.serviceType,
+      rateType,
     };
   }
 
-  private calculateHourlyCharterQuote(requestedHours: number, settings: any) {
-    const hourlyRate = settings.hourlyRate;
-    const minimumHours = settings.minimumHours;
-    const actualHours = Math.max(requestedHours, minimumHours);
-    const totalFare = actualHours * hourlyRate;
-
-    return {
-      type: BookingType.HOURLY_CHARTER,
-      requestedHours,
-      minimumHours,
-      actualHours,
-      hourlyRate,
-      totalFare: Math.round(totalFare * 100) / 100,
-      breakdown: {
-        calculation: `${actualHours} hours × $${hourlyRate.toFixed(2)}/hour = $${totalFare.toFixed(2)}`,
-        note:
-          requestedHours < minimumHours
-            ? `Minimum ${minimumHours} hours applied`
-            : null,
-      },
-    };
-  }
-
-  async getSettings() {
-    const settings = await this.getOrCreateSettings();
-    return settings;
-  }
-
-  async updateSettings(dto: UpdatePricingSettingsDto) {
-    const settings = await this.getOrCreateSettings();
-
-    const updated = await this.prisma.pricingSettings.update({
-      where: { id: settings.id },
-      data: dto,
-    });
-
-    return updated;
-  }
-
-  private async getOrCreateSettings() {
-    let settings = await this.prisma.pricingSettings.findFirst();
-
-    if (!settings) {
-      settings = await this.prisma.pricingSettings.create({
-        data: {}, // Uses defaults from schema
-      });
+  /**
+   * 4-Tier Distance-Based Pricing Calculation
+   */
+  private calculateTieredFare(
+    distance: number,
+    vehicleType: VehicleType,
+    isPAE: boolean,
+  ): TierCalculation {
+    // Tier 4: Long-distance (65.1+ miles) - Flat rate from mile 1
+    if (distance >= TIER_THRESHOLDS.TIER_4_MIN) {
+      const rate = LONG_DISTANCE_RATES[vehicleType];
+      const subtotal = this.roundToTwo(distance * rate);
+      return {
+        tier: 'TIER_4',
+        baseFare: subtotal,
+        tier2Charge: 0,
+        tier3Charge: 0,
+        subtotal,
+      };
     }
 
-    return settings;
+    // Get base rate (Tier 1)
+    const baseRates = isPAE ? PAE_BASE_RATES : STANDARD_BASE_RATES;
+    const baseFare = baseRates[vehicleType];
+
+    // Tier 1: Base minimum (0-10 miles)
+    if (distance <= TIER_THRESHOLDS.TIER_1_MAX) {
+      return {
+        tier: 'TIER_1',
+        baseFare,
+        tier2Charge: 0,
+        tier3Charge: 0,
+        subtotal: baseFare,
+      };
+    }
+
+    // Tier 2: Mid-distance (10.1-30 miles)
+    let tier2Charge = 0;
+    let tier3Charge = 0;
+
+    if (distance > TIER_THRESHOLDS.TIER_1_MAX) {
+      const tier2Miles = Math.min(
+        distance - TIER_THRESHOLDS.TIER_1_MAX,
+        TIER_THRESHOLDS.TIER_2_MAX - TIER_THRESHOLDS.TIER_1_MAX,
+      );
+      tier2Charge = this.roundToTwo(tier2Miles * MID_TIER_RATE);
+    }
+
+    // Tier 3: Regional (30.1-65 miles)
+    if (distance > TIER_THRESHOLDS.TIER_2_MAX) {
+      const tier3Miles = distance - TIER_THRESHOLDS.TIER_2_MAX;
+      tier3Charge = this.roundToTwo(tier3Miles * REGIONAL_RATE);
+    }
+
+    const subtotal = this.roundToTwo(baseFare + tier2Charge + tier3Charge);
+    const tier = distance <= TIER_THRESHOLDS.TIER_2_MAX ? 'TIER_2' : 'TIER_3';
+
+    return {
+      tier,
+      baseFare,
+      tier2Charge,
+      tier3Charge,
+      subtotal,
+    };
+  }
+
+  /**
+   * Cruise/Leisure Fare - Flat rate or tiered if outside Seattle metro
+   */
+  private calculateCruiseFare(
+    distance: number,
+    vehicleType: VehicleType,
+  ): TierCalculation {
+    // If within 10 miles, use flat cruise rate
+    if (distance <= TIER_THRESHOLDS.TIER_1_MAX) {
+      const flatRate = CRUISE_FLAT_RATES[vehicleType];
+      return {
+        tier: 'CRUISE_FLAT',
+        baseFare: flatRate,
+        tier2Charge: 0,
+        tier3Charge: 0,
+        subtotal: flatRate,
+      };
+    }
+
+    // Otherwise, use standard tiered pricing
+    return this.calculateTieredFare(distance, vehicleType, false);
+  }
+
+  /**
+   * Special Events - 20% premium on standard tiered fare
+   */
+  private calculateSpecialEventsFare(
+    distance: number,
+    vehicleType: VehicleType,
+    isPAE: boolean,
+  ): TierCalculation {
+    const baseFareResult = this.calculateTieredFare(
+      distance,
+      vehicleType,
+      isPAE,
+    );
+    const premium = this.roundToTwo(
+      baseFareResult.subtotal * SPECIAL_EVENTS_PREMIUM,
+    );
+    const subtotal = this.roundToTwo(baseFareResult.subtotal + premium);
+
+    return {
+      tier: `${baseFareResult.tier}_SPECIAL`,
+      baseFare: baseFareResult.baseFare,
+      tier2Charge: baseFareResult.tier2Charge,
+      tier3Charge: baseFareResult.tier3Charge + premium, // Include premium in tier3 for clarity
+      subtotal,
+    };
+  }
+
+  /**
+   * Hourly (As-Directed) Fare
+   */
+  private calculateHourlyFare(
+    hours: number,
+    vehicleType: VehicleType,
+  ): TierCalculation {
+    const effectiveHours = Math.max(hours, MINIMUM_HOURS);
+    const hourlyRate = HOURLY_RATES[vehicleType];
+    const subtotal = this.roundToTwo(effectiveHours * hourlyRate);
+
+    return {
+      tier: 'HOURLY',
+      baseFare: subtotal,
+      tier2Charge: 0,
+      tier3Charge: 0,
+      subtotal,
+    };
+  }
+
+  /**
+   * After-Hours Surcharge (12 AM - 4 AM)
+   */
+  private calculateAfterHoursSurcharge(pickupTime: string): number {
+    if (!pickupTime) return 0;
+
+    const hour = parseInt(pickupTime.split(':')[0], 10);
+    if (hour >= AFTER_HOURS_START && hour < AFTER_HOURS_END) {
+      return AFTER_HOURS_SURCHARGE;
+    }
+    return 0;
+  }
+
+  /**
+   * Holiday Surcharge
+   */
+  private calculateHolidaySurcharge(pickupDate: string): number {
+    if (!pickupDate) return 0;
+
+    const dateStr = pickupDate.substring(0, 10); // YYYY-MM-DD
+    if (HOLIDAYS.includes(dateStr)) {
+      return HOLIDAY_SURCHARGE;
+    }
+    return 0;
+  }
+
+  /**
+   * Child Seat Fees
+   */
+  private calculateChildSeatFees(
+    rearFacing?: number,
+    forwardFacing?: number,
+  ): number {
+    const totalSeats = (rearFacing || 0) + (forwardFacing || 0);
+    return totalSeats * CHILD_SEAT_FEE;
+  }
+
+  /**
+   * Check if airport is PAE (premium rates)
+   */
+  private isPAEAirport(airportCode?: string): boolean {
+    if (!airportCode) return false;
+    return PAE_AIRPORTS.includes(airportCode.toUpperCase());
+  }
+
+  /**
+   * Normalize vehicle type string to enum
+   */
+  private normalizeVehicleType(vehicleType: string | VehicleType): VehicleType {
+    const normalized = vehicleType.toUpperCase().replace('-', '_');
+
+    // Handle legacy 'VAN' type - default to VAN_10
+    if (normalized === 'VAN') {
+      return VehicleType.VAN_10;
+    }
+
+    if (Object.values(VehicleType).includes(normalized as VehicleType)) {
+      return normalized as VehicleType;
+    }
+
+    throw new BadRequestException(`Invalid vehicle type: ${vehicleType}`);
+  }
+
+  /**
+   * Round to 2 decimal places
+   */
+  private roundToTwo(num: number): number {
+    return Math.round((num + Number.EPSILON) * 100) / 100;
+  }
+
+  /**
+   * Get all pricing constants (for admin dashboard)
+   */
+  getPricingConstants() {
+    return {
+      tiers: TIER_THRESHOLDS,
+      standardBaseRates: STANDARD_BASE_RATES,
+      paeBaseRates: PAE_BASE_RATES,
+      midTierRate: MID_TIER_RATE,
+      regionalRate: REGIONAL_RATE,
+      longDistanceRates: LONG_DISTANCE_RATES,
+      hourlyRates: HOURLY_RATES,
+      cruiseFlatRates: CRUISE_FLAT_RATES,
+      fees: {
+        adminFee: ADMIN_FEE,
+        serviceChargePercentage: SERVICE_CHARGE_PERCENTAGE,
+        afterHoursSurcharge: AFTER_HOURS_SURCHARGE,
+        holidaySurcharge: HOLIDAY_SURCHARGE,
+        meetAndGreetFee: MEET_AND_GREET_FEE,
+        childSeatFee: CHILD_SEAT_FEE,
+        boosterSeatFee: BOOSTER_SEAT_FEE,
+      },
+      specialEventsPremium: SPECIAL_EVENTS_PREMIUM,
+      minimumHours: MINIMUM_HOURS,
+      holidays: HOLIDAYS,
+    };
   }
 }

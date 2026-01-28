@@ -18,20 +18,18 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Public } from '../auth/guards/public.decorator';
 import { UserRole } from '@prisma/client';
 import type { UserPayload } from '../common/types/user-payload.type';
+import { CreateBookingRequestDto } from './dto/create-booking-request.dto';
 
 @Controller('bookings')
 export class BookingsController {
   constructor(private readonly bookingsService: BookingsService) {}
 
-  @Post()
-  @Public() // Allow guest bookings
-  create(
-    @Body() createBookingDto: CreateBookingDto,
-    @CurrentUser() user?: UserPayload,
+  @Post('request')
+  @Public() // Allow guest access
+  async createBookingRequest(
+    @Body() createBookingDto: CreateBookingRequestDto,
   ) {
-    // If user is logged in, use their ID, otherwise create guest booking
-    const userId = user?.id || null;
-    return this.bookingsService.create(createBookingDto, userId);
+    return this.bookingsService.createBookingRequest(createBookingDto);
   }
 
   @Get()
@@ -81,5 +79,36 @@ export class BookingsController {
   @Public() // Allow guests to cancel their bookings
   cancelBooking(@Param('id') id: string) {
     return this.bookingsService.cancelBooking(id);
+  }
+
+
+  // NEW ENDPOINT: Admin sends quote to customer
+  @Post(':id/send-quote')
+  @Roles(UserRole.ADMIN, UserRole.ADMIN)
+  async sendQuote(
+    @Param('id') id: string,
+    @Body() body: { finalQuoteAmount: number; adminNotes?: string },
+    @CurrentUser() user: UserPayload,
+  ) {
+    return this.bookingsService.sendQuoteToCustomer(
+      id,
+      body.finalQuoteAmount,
+      user.id,
+      body.adminNotes,
+    );
+  }
+
+  // NEW ENDPOINT: Customer approves quote
+  @Post(':id/approve-quote')
+  @Public()
+  async approveQuote(@Param('id') id: string) {
+    return this.bookingsService.approveQuote(id);
+  }
+
+  // NEW ENDPOINT: Get bookings by status
+  @Get('by-status/:status')
+  @Roles(UserRole.ADMIN, UserRole.ADMIN)
+  async getBookingsByStatus(@Param('status') status: string) {
+    return this.bookingsService.findByStatus(status);
   }
 }

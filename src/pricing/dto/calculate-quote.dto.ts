@@ -1,29 +1,81 @@
 import {
   IsEnum,
-  IsString,
+  IsNumber,
   IsOptional,
+  IsString,
+  IsBoolean,
   IsInt,
   Min,
-  ValidateIf,
+  Max,
 } from 'class-validator';
-import { BookingType } from '@prisma/client';
+
+export enum ServiceType {
+  AIRPORT_TRANSFER = 'AIRPORT_TRANSFER',
+  POINT_TO_POINT = 'POINT_TO_POINT',
+  CRUISE_LEISURE = 'CRUISE_LEISURE',
+  SPECIAL_EVENTS = 'SPECIAL_EVENTS',
+  AS_DIRECTED_HOURLY = 'AS_DIRECTED_HOURLY',
+}
+
+export enum VehicleType {
+  SEDAN = 'SEDAN',
+  SUV = 'SUV',
+  VAN_10 = 'VAN_10',
+  VAN_14 = 'VAN_14',
+}
 
 export class CalculateQuoteDto {
-  @IsEnum(BookingType)
-  type: BookingType;
+  @IsEnum(ServiceType)
+  serviceType: ServiceType;
 
-  // Required for AIRPORT_TRANSFER
-  @ValidateIf((o) => o.type === 'AIRPORT_TRANSFER')
+  @IsEnum(VehicleType)
+  vehicleType: VehicleType;
+
+  @IsNumber()
+  @Min(0)
+  distance: number; // in miles
+
   @IsString()
-  pickupAddress?: string;
+  pickupDate: string; // YYYY-MM-DD
 
-  @ValidateIf((o) => o.type === 'AIRPORT_TRANSFER')
   @IsString()
-  dropoffAddress?: string;
+  pickupTime: string; // HH:MM
 
-  // Required for HOURLY_CHARTER
-  @ValidateIf((o) => o.type === 'HOURLY_CHARTER')
+  @IsOptional()
+  @IsString()
+  airportCode?: string; // SEA, PAE, BFI
+
+  // Premium upgrades
+  @IsOptional()
+  @IsBoolean()
+  meetAndGreet?: boolean;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(5)
+  childSeatRearFacing?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(5)
+  childSeatForwardFacing?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(5)
+  boosterSeat?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  petTransport?: boolean;
+
+  // Hourly specific
+  @IsOptional()
   @IsInt()
   @Min(1)
+  @Max(24)
   hours?: number;
 }
