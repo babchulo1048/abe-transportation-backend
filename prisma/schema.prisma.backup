@@ -1,0 +1,270 @@
+    generator client {
+      provider      = "prisma-client-js"
+      binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
+    }
+
+
+    datasource db {
+      provider = "postgresql"
+      url      = env("DATABASE_URL")
+    }
+
+    enum UserRole {
+      ADMIN
+      SUPERVISOR
+      DRIVER
+      CUSTOMER
+    }
+
+    enum DriverStatus {
+      AVAILABLE
+      ON_TRIP
+      OFFLINE
+    }
+
+    // Better Auth User Model
+    model User {
+      id            String    @id @default(uuid())
+      email         String    @unique
+      emailVerified Boolean   @default(false)
+      name          String
+      phone         String?
+      role          UserRole  @default(CUSTOMER)
+      createdAt     DateTime  @default(now())
+      updatedAt     DateTime  @updatedAt
+
+      // Better Auth Relations
+      accounts      Account[]
+      sessions      Session[]
+
+      // Application Relations
+      driverProfile DriverProfile?
+      bookings      Booking[]
+      devices       NotificationDevice[]
+      notifications Notification[]
+
+      @@index([email])
+      @@map("user")
+    }
+
+    // Better Auth Account Model (handles password and OAuth)
+    model Account {
+      id           String  @id @default(uuid())
+      userId       String
+      accountId    String
+      providerId   String
+      accessToken  String?
+      refreshToken String?
+      idToken      String?
+      expiresAt    DateTime?
+      password     String? // Hashed password for email/password auth
+
+      user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+      @@unique([providerId, accountId])
+      @@map("account")
+    }
+
+    // Better Auth Session Model
+    model Session {
+      id        String   @id @default(uuid())
+      userId    String
+      expiresAt DateTime
+      ipAddress String?
+      userAgent String?
+      token     String   @unique
+      createdAt DateTime @default(now())
+      updatedAt DateTime @updatedAt
+
+      user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+      @@index([userId])
+      @@index([token])
+      @@map("session")
+    }
+
+    // Better Auth Verification Model (for email verification, password reset)
+    model Verification {
+      id         String   @id @default(uuid())
+      identifier String
+      value      String
+      expiresAt  DateTime
+      createdAt  DateTime @default(now())
+      updatedAt  DateTime @updatedAt
+
+      @@unique([identifier, value])
+      @@map("verification")
+    }
+
+    model DriverProfile {
+      id                  String       @id @default(uuid())
+      userId              String       @unique
+      licenseNumber       String       @unique
+      licenseExpiryDate   DateTime
+      insuranceExpiryDate DateTime
+      status              DriverStatus @default(OFFLINE)
+      createdAt           DateTime     @default(now())
+      updatedAt           DateTime     @updatedAt
+
+      user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+      bookings Booking[]
+
+      @@index([userId])
+      @@index([status])
+      @@map("driver_profiles")
+    }
+
+    enum BookingType {
+      AIRPORT_TRANSFER
+      HOURLY_CHARTER
+    }
+
+    enum BookingStatus {
+      PENDING
+      ASSIGNED
+      EN_ROUTE
+      COMPLETED
+      CANCELLED
+    }
+
+    enum VehicleStatus {
+      ACTIVE
+      INACTIVE
+      MAINTENANCE
+      IN_USE
+    }
+
+    model Booking {
+      id                 String        @id @default(uuid())
+      type               BookingType
+      confirmationId     String        @unique
+
+      // Customer Information
+      userId             String
+      passengerName      String
+      passengerPhone     String
+      passengerEmail     String?
+
+      // Trip Details
+      pickupAddress      String
+      dropoffAddress     String?
+      pickupDateTime     DateTime
+      hours              Int?          // For HOURLY_CHARTER only
+
+      // Assignment
+      driverId           String?
+      vehicleId          String?
+
+      // Status
+      status             BookingStatus @default(PENDING)
+
+      // Additional
+      specialInstructions String?
+
+      calculatedFare Float?
+      payment        Payment?
+
+      // Timestamps
+      createdAt          DateTime      @default(now())
+      updatedAt          DateTime      @updatedAt
+
+      // Relations
+      user    User            @relation(fields: [userId], references: [id])
+      driver  DriverProfile?  @relation(fields: [driverId], references: [id])
+      vehicle Vehicle?        @relation(fields: [vehicleId], references: [id])
+
+      @@index([userId])
+      @@index([driverId])
+      @@index([status])
+      @@index([pickupDateTime])
+      @@map("bookings")
+    }
+
+    model Vehicle {
+      id            String        @id @default(uuid())
+      make          String
+      model         String
+      year          Int
+      color         String
+      licensePlate  String        @unique
+      capacity      Int           @default(4)
+      status        VehicleStatus @default(ACTIVE)
+      imageFilename String?       // NEW: Image URL for vehicle
+      description   String?       // NEW: Vehicle description
+
+      createdAt     DateTime      @default(now())
+      updatedAt     DateTime      @updatedAt
+
+      // Relations
+      bookings      Booking[]
+
+      @@index([status])
+      @@index([licensePlate])
+      @@map("vehicles")
+    }
+
+
+    model NotificationDevice {
+      id String @id @default(uuid())
+
+      userId String
+
+      createdAt DateTime @default(now())
+
+      user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+      @@map("notification_devices")
+    }
+
+    model Notification {
+      id String @id @default(uuid())
+
+      userId String
+
+      createdAt DateTime @default(now())
+
+      user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+      @@map("notifications")
+    }
+
+   // Payment Status Enum
+    enum PaymentStatus {
+      UNPAID
+      PAID
+      FAILED
+      REFUNDED
+    }
+
+    // Pricing Settings Model
+    model PricingSettings {
+      id           String   @id @default(uuid())
+      baseFare     Float    @default(50.0)  // Base fare for airport transfers
+      perMileRate  Float    @default(3.50)  // Cost per mile
+      hourlyRate   Float    @default(75.0)  // Cost per hour for charter
+      minimumHours Int      @default(2)     // Minimum hours for hourly charter
+      createdAt    DateTime @default(now())
+      updatedAt    DateTime @updatedAt
+
+      @@map("pricing_settings")
+    }
+
+    // Payment Model
+    model Payment {
+      id              String        @id @default(uuid())
+      bookingId       String        @unique
+      squarePaymentId String?       @unique // Square payment ID
+      amount          Float
+      currency        String        @default("USD")
+      status          PaymentStatus @default(UNPAID)
+      paidAt          DateTime?
+      createdAt       DateTime      @default(now())
+      updatedAt       DateTime      @updatedAt
+
+      booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+      @@index([bookingId])
+      @@index([squarePaymentId])
+      @@map("payment")
+    }
+

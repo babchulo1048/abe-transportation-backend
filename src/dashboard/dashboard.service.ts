@@ -20,7 +20,7 @@ export class DashboardService {
 
       // Get bookings by status
       const bookingsByStatus = await this.prisma.booking.groupBy({
-        by: ['status'],
+        by: ['bookingStatus'],
         _count: true,
       });
 
@@ -34,7 +34,7 @@ export class DashboardService {
       };
 
       bookingsByStatus.forEach((group) => {
-        const status = group.status.toLowerCase();
+        const status = String(group.bookingStatus).toLowerCase();
         if (status in statusCounts) {
           statusCounts[status] = group._count;
         }
@@ -43,7 +43,7 @@ export class DashboardService {
       // Get pending jobs (bookings without driver or status PENDING)
       const pendingJobs = await this.prisma.booking.count({
         where: {
-          status: 'PENDING',
+          bookingStatus: 'PENDING_REVIEW',
         },
       });
 
@@ -134,14 +134,23 @@ export class DashboardService {
         },
       });
 
+      const revenueAmount = totalRevenue._sum.amount
+        ? Number(totalRevenue._sum.amount)
+        : 0;
+
       return {
         totalBookings,
         activeDrivers: availableDrivers,
-        totalRevenue: totalRevenue._sum.amount
-          ? Number(totalRevenue._sum.amount)
-          : 0,
+        totalRevenue: revenueAmount,
+        totalPayments:
+          paidPayments + unpaidPayments + failedPayments + refundedPayments,
         pendingJobs,
-        bookingsByStatus: statusCounts,
+        bookingsByStatus: {
+          pending: statusCounts.pending,
+          assigned: statusCounts.assigned,
+          completed: statusCounts.completed,
+          cancelled: statusCounts.cancelled,
+        },
         drivers: {
           total: totalDrivers,
           available: availableDrivers,
@@ -149,12 +158,11 @@ export class DashboardService {
           offline: offlineDrivers,
         },
         payments: {
+          totalRevenue: revenueAmount,
           paid: paidPayments,
           unpaid: unpaidPayments,
-          failed: failedPayments,
-          refunded: refundedPayments,
         },
-        latestBookings: latestBookings.map((booking) => ({
+        recentBookings: latestBookings.map((booking) => ({
           id: booking.id,
           confirmationId: booking.confirmationId,
           passengerName: booking.passengerName,
@@ -162,13 +170,10 @@ export class DashboardService {
           pickupAddress: booking.pickupAddress,
           dropoffAddress: booking.dropoffAddress,
           pickupDateTime: booking.pickupDateTime.toISOString(),
-          status: booking.status,
-          type: booking.type,
-          customerName: booking.user.name,
-          driverName: booking.driver?.user.name || null,
-          vehicle: booking.vehicle
-            ? `${booking.vehicle.make} ${booking.vehicle.model} (${booking.vehicle.licensePlate})`
-            : null,
+          bookingStatus: booking.bookingStatus,
+          estimatedTotal: booking.estimatedTotal?.toString() || '0',
+          finalQuoteAmount: booking.finalQuoteAmount?.toString() || null,
+          type: booking.type || 'AIRPORT_TRANSFER', // Provide default value
           createdAt: booking.createdAt.toISOString(),
         })),
       };
@@ -202,7 +207,7 @@ export class DashboardService {
 
       // Get bookings by status in range
       const bookingsByStatus = await this.prisma.booking.groupBy({
-        by: ['status'],
+        by: ['bookingStatus'],
         where: {
           createdAt: {
             gte: startDate,
@@ -220,7 +225,7 @@ export class DashboardService {
       };
 
       bookingsByStatus.forEach((group) => {
-        const status = group.status.toLowerCase();
+        const status = String(group.bookingStatus).toLowerCase();
         if (status in statusCounts) {
           statusCounts[status] = group._count;
         }
@@ -229,7 +234,7 @@ export class DashboardService {
       // Get pending jobs
       const pendingJobs = await this.prisma.booking.count({
         where: {
-          status: 'PENDING',
+          bookingStatus: 'PENDING_REVIEW',
           createdAt: {
             gte: startDate,
             lte: endDate,
@@ -298,7 +303,12 @@ export class DashboardService {
         completionRate,
         totalBookings,
         pendingJobs,
-        bookingsByStatus: statusCounts,
+        bookingsByStatus: {
+          pending: statusCounts.pending || 0,
+          assigned: statusCounts.assigned || 0,
+          completed: statusCounts.completed || 0,
+          cancelled: statusCounts.cancelled || 0,
+        },
         payments: {
           paid: paidCount,
           unpaid: unpaidCount,
@@ -465,7 +475,7 @@ export class DashboardService {
 
         return {
           id: driver!.id,
-          name: driver!.user.name || 'Unknown',
+          name: driver!?.user?.name || 'Unknown',
           bookings: db._count,
           revenue: revenue._sum.amount ? Number(revenue._sum.amount) : 0,
         };

@@ -4,12 +4,14 @@ import {
   ForbiddenException,
   BadRequestException,
   Logger,
+  Inject,
+  forwardRef,
 } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { PricingService } from '../pricing/pricing.service';
-import { CreateBookingDto } from './dto/create-booking.dto';
 import { UpdateBookingDto } from './dto/update-booking.dto';
 import { AssignDriverDto } from './dto/assign-driver.dto';
+import { CreateBookingRequestDto } from './dto/create-booking-request.dto';
 import {
   UserRole,
   BookingStatus,
@@ -17,6 +19,7 @@ import {
   VehicleStatus,
 } from '@prisma/client';
 import { NotificationsService } from '../notifications/notifications.service';
+import { PaymentsService } from '../payments/payments.service';
 
 @Injectable()
 export class BookingsService {
@@ -26,159 +29,88 @@ export class BookingsService {
     private prisma: PrismaService,
     private pricingService: PricingService,
     private notificationsService: NotificationsService,
+    @Inject(forwardRef(() => PaymentsService))
+    private paymentsService: PaymentsService,
   ) {}
 
-  // async create(createBookingDto: CreateBookingDto, userId: string) {
-  //   // Generate confirmation ID
-  //   const confirmationId = `BK-${Date.now()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+  async createBookingRequest(createBookingDto: CreateBookingRequestDto) {
+    // 1. Calculate pricing breakdown
+    const pricingBreakdown = this.pricingService.calculateQuote({
+      serviceType: createBookingDto.serviceType,
+      vehicleType: createBookingDto.vehicleType || 'SEDAN',
+      distance: createBookingDto.distance || 10, // Default distance if not provided
+      pickupDate: createBookingDto.pickupDate,
+      pickupTime: createBookingDto.pickupTime,
+      airportCode: createBookingDto.airportCode,
+      meetAndGreet: createBookingDto.meetAndGreet,
+      childSeatRearFacing: createBookingDto.childSeatRearFacing,
+      childSeatForwardFacing: createBookingDto.childSeatForwardFacing,
+      boosterSeat: createBookingDto.boosterSeat,
+      petTransport: createBookingDto.petTransport,
+      hours: createBookingDto.hours,
+      // Legacy fields
+      pickupLocation: createBookingDto.pickupLocation,
+      dropoffLocation: createBookingDto.dropoffLocation,
+    });
 
-  //   // ✅ Calculate fare using pricing service
-  //   let calculatedFare: number | null = null;
-  //   try {
-  //     const quoteResult = await this.pricingService.calculateQuote({
-  //       pickupAddress: createBookingDto.pickupAddress,
-  //       dropoffAddress: createBookingDto.dropoffAddress,
-  //       type: createBookingDto.type,
-  //       hours: createBookingDto.hours,
-  //     });
-  //     calculatedFare = quoteResult.totalFare;
-  //     this.logger.log(`Calculated fare for booking: $${calculatedFare}`);
-  //   } catch (error) {
-  //     this.logger.warn(
-  //       `Failed to calculate fare: ${error.message}. Booking will be created without fare.`,
-  //     );
-  //     // Continue creating booking even if pricing fails
-  //   }
+    // 2. Validate vehicle restrictions
+    const hasChildSeats =
+      (createBookingDto.childSeatRearFacing || 0) > 0 ||
+      (createBookingDto.childSeatForwardFacing || 0) > 0 ||
+      (createBookingDto.boosterSeat || 0) > 0;
 
-  //   const booking = await this.prisma.booking.create({
-  //     data: {
-  //       ...createBookingDto,
-  //       userId: userId,
-  //       confirmationId,
-  //       status: 'PENDING',
-  //       pickupDateTime: new Date(createBookingDto.pickupDateTime),
-  //       calculatedFare, // ✅ Include calculated fare
-  //     },
-  //     include: {
-  //       user: {
-  //         select: {
-  //           name: true,
-  //           email: true,
-  //         },
-  //       },
-  //       driver: {
-  //         select: {
-  //           user: {
-  //             select: {
-  //               name: true,
-  //             },
-  //           },
-  //         },
-  //       },
-  //       vehicle: {
-  //         select: {
-  //           make: true,
-  //           model: true,
-  //         },
-  //       },
-  //     },
-  //   });
+    const hasPets = createBookingDto.petTransport === true;
 
-  //   return booking;
-  // }
-  async create(createBookingDto: CreateBookingDto, userId: string | null) {
-    // Generate confirmation ID
-    const confirmationId = `BK-${Date.now()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
-
-    // ✅ Calculate fare using pricing service
-    let calculatedFare: number | null = null;
-    try {
-      const quoteResult = await this.pricingService.calculateQuote({
-        pickupAddress: createBookingDto.pickupAddress,
-        dropoffAddress: createBookingDto.dropoffAddress,
-        type: createBookingDto.type,
-        hours: createBookingDto.hours,
-      });
-      calculatedFare = quoteResult.totalFare;
-      this.logger.log(`Calculated fare for booking: $${calculatedFare}`);
-    } catch (error) {
-      this.logger.warn(
-        `Failed to calculate fare: ${error.message}. Booking will be created without fare.`,
+    if (
+      (hasChildSeats || hasPets) &&
+      createBookingDto.vehicleType === 'SEDAN'
+    ) {
+      throw new BadRequestException(
+        'Child seats and pet transport require SUV or Van vehicle type',
       );
     }
 
-    // ✅ If no userId, create or find a guest user based on email
-    let finalUserId = userId;
-    if (!finalUserId && createBookingDto.passengerEmail) {
-      // Try to find existing user by email
-      let guestUser = await this.prisma.user.findUnique({
-        where: { email: createBookingDto.passengerEmail },
-      });
-
-      // If not found, create a new guest user
-      if (!guestUser) {
-        guestUser = await this.prisma.user.create({
-          data: {
-            email: createBookingDto.passengerEmail,
-            name: createBookingDto.passengerName,
-            phone: createBookingDto.passengerPhone,
-            role: 'CUSTOMER',
-            emailVerified: false,
-          },
-        });
-        this.logger.log(`Created guest user: ${guestUser.email}`);
-      }
-      finalUserId = guestUser.id;
-    }
-
-    // Ensure we have a userId
-    if (!finalUserId) {
-      throw new BadRequestException('User ID or passenger email is required');
-    }
-
+    // 3. Create booking with PENDING_REVIEW status
     const booking = await this.prisma.booking.create({
       data: {
-        type: createBookingDto.type,
-        passengerName: createBookingDto.passengerName,
-        passengerPhone: createBookingDto.passengerPhone,
-        passengerEmail: createBookingDto.passengerEmail,
-        pickupAddress: createBookingDto.pickupAddress,
-        dropoffAddress: createBookingDto.dropoffAddress,
-        pickupDateTime: new Date(createBookingDto.pickupDateTime),
-        hours: createBookingDto.hours,
+        confirmationId: this.generateConfirmationId(),
+        passengerName: `${createBookingDto.firstName} ${createBookingDto.lastName}`,
+        passengerPhone: createBookingDto.phone,
+        passengerEmail: createBookingDto.email,
+        pickupAddress: createBookingDto.pickupLocation,
+        dropoffAddress: createBookingDto.dropoffLocation,
+        pickupDateTime: new Date(
+          `${createBookingDto.pickupDate}T${createBookingDto.pickupTime}`,
+        ),
+        serviceType: createBookingDto.serviceType,
+        bookingStatus: 'PENDING_REVIEW',
+        baseFare: pricingBreakdown.baseFare,
+        bookingAdminFee: pricingBreakdown.bookingAdminFee,
+        serviceCharge: pricingBreakdown.serviceCharge,
+        afterHoursSurcharge: pricingBreakdown.afterHoursSurcharge,
+        holidaySurcharge: pricingBreakdown.holidaySurcharge,
+        estimatedTotal: pricingBreakdown.estimatedTotal,
+        meetAndGreet: createBookingDto.meetAndGreet || false,
+        childSeatRearFacing: createBookingDto.childSeatRearFacing || 0,
+        childSeatForwardFacing: createBookingDto.childSeatForwardFacing || 0,
+        boosterSeat: createBookingDto.boosterSeat || 0,
+        petTransport: createBookingDto.petTransport || false,
         specialInstructions: createBookingDto.specialInstructions,
-        vehicleId: createBookingDto.vehicleId,
-        userId: finalUserId,
-        confirmationId,
-        status: 'PENDING',
-        calculatedFare,
-      },
-      include: {
-        user: {
-          select: {
-            name: true,
-            email: true,
-          },
-        },
-        driver: {
-          select: {
-            user: {
-              select: {
-                name: true,
-              },
-            },
-          },
-        },
-        vehicle: {
-          select: {
-            make: true,
-            model: true,
-          },
-        },
+        ...(createBookingDto.userId ? { userId: createBookingDto.userId } : {}),
       },
     });
 
-    return booking;
+    // 4. Send confirmation email to customer
+    await this.sendBookingRequestEmail(booking);
+
+    // 5. Notify admin team
+    await this.notifyAdminOfNewRequest(booking);
+
+    return {
+      booking,
+      message:
+        'Thank you. Your request is being reviewed for availability. A confirmed quote, including our standard 20% service charge, will be sent to your email for final approval and payment.',
+    };
   }
 
   async findAll(
@@ -322,7 +254,7 @@ export class BookingsService {
       if (booking.userId !== userId) {
         throw new ForbiddenException('You can only update your own bookings');
       }
-      if (booking.status !== BookingStatus.PENDING) {
+      if (booking.bookingStatus !== BookingStatus.PENDING_REVIEW) {
         throw new BadRequestException('Can only update pending bookings');
       }
     }
@@ -337,9 +269,12 @@ export class BookingsService {
     }
 
     // ✅ Auto-update driver and vehicle status when booking is completed or cancelled
+    // Check both 'status' and 'bookingStatus' fields (DTO supports both)
+    const newStatus = updateBookingDto.bookingStatus || updateBookingDto.status;
+
     if (
-      updateBookingDto.status === BookingStatus.COMPLETED ||
-      updateBookingDto.status === BookingStatus.CANCELLED
+      newStatus === BookingStatus.COMPLETED ||
+      newStatus === BookingStatus.CANCELLED
     ) {
       if (booking.driverId) {
         // Set driver back to AVAILABLE
@@ -349,11 +284,11 @@ export class BookingsService {
         });
 
         this.logger.log(
-          `Driver ${booking.driverId} set to AVAILABLE after booking ${id} ${updateBookingDto.status}`,
+          `Driver ${booking.driverId} set to AVAILABLE after booking ${id} ${newStatus}`,
         );
       }
 
-      // ✅ NEW: Set vehicle back to ACTIVE
+      // Set vehicle back to ACTIVE
       if (booking.vehicleId) {
         await this.prisma.vehicle.update({
           where: { id: booking.vehicleId },
@@ -361,15 +296,15 @@ export class BookingsService {
         });
 
         this.logger.log(
-          `Vehicle ${booking.vehicleId} set to ACTIVE after booking ${id} ${updateBookingDto.status}`,
+          `Vehicle ${booking.vehicleId} set to ACTIVE after booking ${id} ${newStatus}`,
         );
       }
     }
 
-    // ✅ NEW: Set driver to ON_TRIP when booking starts
+    // Set driver to ON_TRIP when booking starts
     if (
-      updateBookingDto.status === BookingStatus.EN_ROUTE &&
-      booking.status === BookingStatus.ASSIGNED
+      newStatus === BookingStatus.IN_PROGRESS &&
+      booking.bookingStatus === BookingStatus.DRIVER_ASSIGNED
     ) {
       if (booking.driverId) {
         await this.prisma.driverProfile.update({
@@ -422,16 +357,29 @@ export class BookingsService {
       throw new NotFoundException(`Booking with ID ${id} not found`);
     }
 
-    if (booking.status !== BookingStatus.PENDING) {
+    // Allow driver assignment after payment (QUOTE_APPROVED, PAYMENT_RECEIVED, CONFIRMED)
+    // or in PENDING_REVIEW if admin wants to assign early
+    const allowedStatuses = [
+      BookingStatus.PENDING_REVIEW,
+      BookingStatus.QUOTE_SENT,
+      BookingStatus.QUOTE_APPROVED,
+      BookingStatus.PAYMENT_RECEIVED,
+      BookingStatus.CONFIRMED,
+    ];
+
+    if (!allowedStatuses.includes(booking.bookingStatus as any)) {
       throw new BadRequestException(
-        'Can only assign driver to pending bookings',
+        `Cannot assign driver to booking with status "${booking.bookingStatus}". ` +
+          `Allowed statuses: ${allowedStatuses.join(', ')}`,
       );
     }
 
-    // Check if booking has a vehicle assigned
-    if (!booking.vehicleId) {
+    // Get vehicleId from DTO or use existing one from booking
+    const vehicleId = assignDriverDto.vehicleId || booking.vehicleId;
+
+    if (!vehicleId) {
       throw new BadRequestException(
-        'Booking does not have a vehicle assigned. Vehicle must be selected during booking creation.',
+        'No vehicle specified. Please provide a vehicleId in the request.',
       );
     }
 
@@ -448,9 +396,9 @@ export class BookingsService {
       throw new BadRequestException('Driver is not available');
     }
 
-    // Verify the vehicle is still active
+    // Verify the vehicle exists and is active
     const vehicle = await this.prisma.vehicle.findUnique({
-      where: { id: booking.vehicleId },
+      where: { id: vehicleId },
     });
 
     if (!vehicle) {
@@ -461,14 +409,14 @@ export class BookingsService {
       throw new BadRequestException('Vehicle is not active');
     }
 
-    // Update booking and driver status in transaction
     // Update booking, driver status, and vehicle status in transaction
     const [updatedBooking] = await this.prisma.$transaction([
       this.prisma.booking.update({
         where: { id },
         data: {
           driverId: assignDriverDto.driverId,
-          status: BookingStatus.ASSIGNED,
+          vehicleId: vehicleId, // Set or update the vehicle
+          bookingStatus: BookingStatus.DRIVER_ASSIGNED,
         },
         include: {
           user: { select: { name: true, email: true } },
@@ -480,16 +428,14 @@ export class BookingsService {
         where: { id: assignDriverDto.driverId },
         data: { status: DriverStatus.ON_TRIP },
       }),
-      // ✅ NEW: Set vehicle to IN_USE
+      // Set vehicle to IN_USE
       this.prisma.vehicle.update({
-        where: { id: booking.vehicleId },
+        where: { id: vehicleId },
         data: { status: VehicleStatus.IN_USE },
       }),
     ]);
 
-    this.logger.log(
-      `Vehicle ${booking.vehicleId} set to IN_USE for booking ${id}`,
-    );
+    this.logger.log(`Vehicle ${vehicleId} set to IN_USE for booking ${id}`);
 
     // ✅ Send notification to customer and driver
     // Need to fetch full booking with all relations for notification
@@ -547,11 +493,11 @@ export class BookingsService {
       throw new NotFoundException(`Booking with ID ${id} not found`);
     }
 
-    if (booking.status === BookingStatus.COMPLETED) {
+    if (booking.bookingStatus === BookingStatus.COMPLETED) {
       throw new BadRequestException('Cannot cancel completed booking');
     }
 
-    if (booking.status === BookingStatus.CANCELLED) {
+    if (booking.bookingStatus === BookingStatus.CANCELLED) {
       throw new BadRequestException('Booking is already cancelled');
     }
 
@@ -559,7 +505,7 @@ export class BookingsService {
     const updates: any[] = [
       this.prisma.booking.update({
         where: { id },
-        data: { status: BookingStatus.CANCELLED },
+        data: { bookingStatus: BookingStatus.CANCELLED },
       }),
     ];
 
@@ -602,5 +548,167 @@ export class BookingsService {
       where: { userId },
     });
     return driver?.id || null;
+  }
+
+  async sendQuoteToCustomer(
+    bookingId: string,
+    finalQuoteAmount: number,
+    adminUserId: string,
+    adminNotes?: string,
+  ) {
+    const booking = await this.prisma.booking.update({
+      where: { id: bookingId },
+      data: {
+        bookingStatus: BookingStatus.QUOTE_SENT,
+        finalQuoteAmount,
+        adminReviewedBy: adminUserId,
+        adminReviewNotes: adminNotes,
+        quoteEmailSentAt: new Date(),
+      },
+    });
+
+    // Send quote email to customer with payment link
+    await this.sendQuoteEmail(booking);
+
+    return booking;
+  }
+
+  async approveQuote(bookingId: string) {
+    return this.prisma.booking.update({
+      where: { id: bookingId },
+      data: {
+        bookingStatus: BookingStatus.QUOTE_APPROVED,
+        quoteApprovedAt: new Date(),
+      },
+    });
+  }
+
+  async findByStatus(status: string) {
+    return this.prisma.booking.findMany({
+      where: { bookingStatus: status as any },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  private async sendQuoteEmail(booking: any) {
+    try {
+      // Get the final quote amount (use finalQuoteAmount if set, otherwise estimatedTotal)
+      const amount = parseFloat(
+        booking.finalQuoteAmount || booking.estimatedTotal || '0',
+      );
+
+      if (!booking.passengerEmail) {
+        this.logger.error(
+          `Cannot send quote email: No passenger email for booking ${booking.id}`,
+        );
+        return;
+      }
+
+      // Check if payment already exists, if not create one
+      let payment = await this.prisma.payment.findUnique({
+        where: { bookingId: booking.id },
+      });
+
+      const paymentResult = await this.paymentsService.createPayment({
+        bookingId: booking.id,
+        amount: amount,
+      });
+
+      // Use the payment from the result, ensuring squarePaymentId is properly typed
+      payment = {
+        ...paymentResult,
+        squarePaymentId: paymentResult.squarePaymentId || null,
+      };
+
+      if (!payment) {
+        throw new BadRequestException('Failed to create payment record');
+      }
+
+      // Build the payment link
+      const websiteUrl = process.env.WEBSITE_URL || 'http://localhost:8080';
+      const paymentLink = `${websiteUrl}/pay/${payment.id}`;
+
+      // Format pickup date/time
+      const pickupDateTime = new Date(booking.pickupDateTime).toLocaleString(
+        'en-US',
+        {
+          weekday: 'long',
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+          hour: 'numeric',
+          minute: '2-digit',
+          hour12: true,
+        },
+      );
+
+      // Send the email
+      await this.notificationsService.sendPaymentLinkEmail({
+        email: booking.passengerEmail,
+        passengerName: booking.passengerName,
+        confirmationId: booking.confirmationId,
+        pickupAddress: booking.pickupAddress,
+        dropoffAddress: booking.dropoffAddress,
+        pickupDateTime: pickupDateTime,
+        amount: amount,
+        paymentLink: paymentLink,
+      });
+
+      this.logger.log(
+        `Quote email sent to ${booking.passengerEmail} for booking ${booking.confirmationId}`,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Failed to send quote email for booking ${booking.id}:`,
+        error.message,
+      );
+      // Don't throw - let the booking update succeed even if email fails
+    }
+  }
+
+  private async sendBookingRequestEmail(booking: any) {
+    try {
+      if (!booking.passengerEmail) {
+        this.logger.error(
+          `Cannot send confirmation email: No passenger email for booking ${booking.id}`,
+        );
+        return;
+      }
+
+      // Format pickup date/time
+      const pickupDateTime = new Date(booking.pickupDateTime).toLocaleString(
+        'en-US',
+        {
+          weekday: 'long',
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+          hour: 'numeric',
+          minute: '2-digit',
+          hour12: true,
+        },
+      );
+
+      // Use the notifications service to send booking confirmation
+      await this.notificationsService.notifyBookingCreated({
+        ...booking,
+        pickupDateTime: pickupDateTime,
+        estimatedFare: parseFloat(booking.estimatedTotal || '0'),
+      });
+
+      this.logger.log(`Booking confirmation sent to ${booking.passengerEmail}`);
+    } catch (error) {
+      this.logger.error(
+        `Failed to send booking confirmation email:`,
+        error.message,
+      );
+    }
+  }
+
+  private async notifyAdminOfNewRequest(booking: any) {
+    // TODO: Implement admin notification (email/SMS to admin team)
+    this.logger.log(
+      `New booking request received: ${booking.confirmationId} from ${booking.passengerName}`,
+    );
   }
 }

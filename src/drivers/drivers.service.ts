@@ -81,7 +81,7 @@ export class DriversService {
     // Get pending assignments (bookings without driver, status PENDING)
     const pendingAssignments = await this.prisma.booking.findMany({
       where: {
-        status: 'PENDING',
+        bookingStatus: 'PENDING_REVIEW',
         driverId: null,
       },
       include: {
@@ -110,7 +110,7 @@ export class DriversService {
     // Get active bookings (ASSIGNED or IN_PROGRESS)
     const activeBookings = driverBookings.filter(
       (booking) =>
-        booking.status === 'ASSIGNED' || booking.status === 'EN_ROUTE',
+        booking.bookingStatus === 'DRIVER_ASSIGNED' || booking.bookingStatus === 'IN_PROGRESS',
     );
 
     // Calculate today's stats
@@ -124,12 +124,12 @@ export class DriversService {
     });
 
     const completedToday = todayBookings.filter(
-      (booking) => booking.status === 'COMPLETED',
+      (booking) => booking.bookingStatus === 'COMPLETED',
     ).length;
 
     // Get payments for today's completed bookings
     const todayCompletedBookingIds = todayBookings
-      .filter((b) => b.status === 'COMPLETED')
+      .filter((b) => b.bookingStatus === 'COMPLETED')
       .map((b) => b.id);
 
     const todayPayments = await this.prisma.payment.findMany({
@@ -146,7 +146,7 @@ export class DriversService {
 
     // Calculate overall stats
     const completedBookings = driverBookings.filter(
-      (booking) => booking.status === 'COMPLETED',
+      (booking) => booking.bookingStatus === 'COMPLETED',
     );
 
     const completedBookingIds = completedBookings.map((b) => b.id);
@@ -201,7 +201,7 @@ export class DriversService {
         pickupAddress: booking.pickupAddress,
         dropoffAddress: booking.dropoffAddress,
         pickupDateTime: booking.pickupDateTime,
-        status: booking.status,
+        bookingStatus: booking.bookingStatus,
         customer: booking.user,
         vehicle: booking.vehicle,
       })),
@@ -215,7 +215,7 @@ export class DriversService {
         pickupAddress: booking.pickupAddress,
         dropoffAddress: booking.dropoffAddress,
         pickupDateTime: booking.pickupDateTime,
-        status: booking.status,
+        bookingStatus: booking.bookingStatus,
         customer: booking.user,
         vehicle: booking.vehicle,
       })),
@@ -309,14 +309,14 @@ export class DriversService {
           },
           bookings: {
             where: {
-              status: {
-                in: ['ASSIGNED', 'EN_ROUTE'],
+              bookingStatus: {
+                in: ['DRIVER_ASSIGNED', 'IN_PROGRESS'],
               },
             },
             select: {
               id: true,
               confirmationId: true,
-              status: true,
+              bookingStatus: true,
               pickupAddress: true,
               pickupDateTime: true,
             },
@@ -373,8 +373,8 @@ export class DriversService {
         },
         bookings: {
           where: {
-            status: {
-              in: ['ASSIGNED', 'EN_ROUTE'],
+            bookingStatus: {
+              in: ['DRIVER_ASSIGNED', 'IN_PROGRESS'],
             },
           },
           include: {
@@ -414,8 +414,8 @@ export class DriversService {
         },
         bookings: {
           where: {
-            status: {
-              in: ['ASSIGNED', 'EN_ROUTE'],
+            bookingStatus: {
+              in: ['DRIVER_ASSIGNED', 'IN_PROGRESS'],
             },
           },
           include: {
@@ -523,8 +523,8 @@ export class DriversService {
       include: {
         bookings: {
           where: {
-            status: {
-              in: ['ASSIGNED', 'EN_ROUTE'],
+            bookingStatus: {
+              in: ['DRIVER_ASSIGNED', 'IN_PROGRESS'],
             },
           },
         },
@@ -545,8 +545,9 @@ export class DriversService {
       where: { id },
     });
 
-    return { message: 'Driver profile deleted successfully' };
+    return { message: 'Driver deleted successfully' };
   }
+
 
   async registerDriver(registerDriverDto: RegisterDriverDto) {
     const {

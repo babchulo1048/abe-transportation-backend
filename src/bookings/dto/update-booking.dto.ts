@@ -30,4 +30,8 @@ export class UpdateBookingDto {
   @IsOptional()
   @IsEnum(BookingStatus)
   status?: BookingStatus;
+
+  @IsOptional()
+  @IsEnum(BookingStatus)
+  bookingStatus?: BookingStatus;
 }

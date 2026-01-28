@@ -22,6 +22,35 @@
       OFFLINE
     }
 
+    // NEW ENUMS - Add these enum definitions
+    enum ServiceType {
+      AIRPORT_TRANSFER
+      POINT_TO_POINT
+      CRUISE_LEISURE
+      SPECIAL_EVENTS
+      AS_DIRECTED_HOURLY
+    }
+
+    enum VehicleType {
+      SEDAN
+      SUV
+      VAN_10
+      VAN_14
+    }
+
+    enum BookingStatus {
+      PENDING_REVIEW        // Initial submission
+      QUOTE_SENT           // Admin sent quote to customer
+      QUOTE_APPROVED       // Customer approved quote
+      PAYMENT_RECEIVED     // Payment completed
+      CONFIRMED            // Booking confirmed and scheduled
+      DRIVER_ASSIGNED      // Driver assigned to booking
+      IN_PROGRESS          // Trip in progress
+      COMPLETED            // Trip completed
+      CANCELLED            // Booking cancelled
+      REJECTED             // Admin rejected booking
+    }
+
     // Better Auth User Model
     model User {
       id            String    @id @default(uuid())
@@ -119,14 +148,6 @@
       HOURLY_CHARTER
     }
 
-    enum BookingStatus {
-      PENDING
-      ASSIGNED
-      EN_ROUTE
-      COMPLETED
-      CANCELLED
-    }
-
     enum VehicleStatus {
       ACTIVE
       INACTIVE
@@ -136,11 +157,11 @@
 
     model Booking {
       id                 String        @id @default(uuid())
-      type               BookingType
+      type               BookingType?
       confirmationId     String        @unique
 
       // Customer Information
-      userId             String
+      userId             String?
       passengerName      String
       passengerPhone     String
       passengerEmail     String?
@@ -155,27 +176,54 @@
       driverId           String?
       vehicleId          String?
 
-      // Status
-      status             BookingStatus @default(PENDING)
-
       // Additional
       specialInstructions String?
 
       calculatedFare Float?
       payment        Payment?
 
+       // Trip calculation fields
+      distanceMiles     Decimal?     @db.Decimal(10, 2)  // Calculated distance
+
+        // NEW FIELDS - Add these to your Booking model
+      serviceType           ServiceType  @default(AIRPORT_TRANSFER)
+      vehicleType    VehicleType?
+      bookingStatus         BookingStatus @default(PENDING_REVIEW)
+      
+      // Pricing breakdown fields
+      baseFare              Decimal   @db.Decimal(10, 2)
+      bookingAdminFee       Decimal   @default(2.00) @db.Decimal(10, 2)
+      serviceCharge         Decimal   @db.Decimal(10, 2) // 20% of baseFare
+      afterHoursSurcharge   Decimal   @default(0.00) @db.Decimal(10, 2)
+      holidaySurcharge      Decimal   @default(0.00) @db.Decimal(10, 2)
+      estimatedTotal        Decimal   @db.Decimal(10, 2)
+      finalQuoteAmount      Decimal?  @db.Decimal(10, 2) // Set by admin
+      
+      // Premium upgrades
+      meetAndGreet          Boolean   @default(false)
+      childSeatRearFacing   Int       @default(0) // Quantity
+      childSeatForwardFacing Int      @default(0) // Quantity
+      boosterSeat           Int       @default(0) // Quantity
+      petTransport          Boolean   @default(false)
+      
+      // Workflow tracking
+      quoteEmailSentAt      DateTime?
+      quoteApprovedAt       DateTime?
+      adminReviewedBy       String?   // User ID who reviewed
+      adminReviewNotes      String?   @db.Text
+
       // Timestamps
       createdAt          DateTime      @default(now())
       updatedAt          DateTime      @updatedAt
 
       // Relations
-      user    User            @relation(fields: [userId], references: [id])
+      user    User?           @relation(fields: [userId], references: [id])
       driver  DriverProfile?  @relation(fields: [driverId], references: [id])
       vehicle Vehicle?        @relation(fields: [vehicleId], references: [id])
 
       @@index([userId])
       @@index([driverId])
-      @@index([status])
+      @@index([bookingStatus])
       @@index([pickupDateTime])
       @@map("bookings")
     }
