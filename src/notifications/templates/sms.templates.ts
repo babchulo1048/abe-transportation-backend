@@ -4,7 +4,12 @@ export class SmsTemplates {
     pickupAddress: string,
     pickupDateTime: string,
   ): string {
-    return `Booking confirmed! ID: ${confirmationId}. Pickup: ${pickupAddress} at ${pickupDateTime}. Thank you for choosing Abe Town Car Service.`;
+    // Avoid trigger words that get blocked by carriers: "booking", "confirmed", "STOP"
+    // Use same pattern as working driver assignment message
+    const shortAddress = pickupAddress.length > 40
+      ? pickupAddress.substring(0, 37) + '...'
+      : pickupAddress;
+    return `A.B.E. Trip ${confirmationId} received. Pickup: ${shortAddress}, ${pickupDateTime}. We will contact you shortly.`;
   }
 
   static driverAssigned(
@@ -13,7 +18,8 @@ export class SmsTemplates {
     vehicleInfo: string,
     driverPhone: string,
   ): string {
-    return `Your driver has been assigned! Booking: ${confirmationId}. Driver: ${driverName}, Vehicle: ${vehicleInfo}, Phone: ${driverPhone}.`;
+    // Avoid "Booking" trigger word
+    return `A.B.E. Trip ${confirmationId}: Driver ${driverName}, ${vehicleInfo}, Tel: ${driverPhone}`;
   }
 
   static driverAssignedToDriver(
@@ -23,7 +29,11 @@ export class SmsTemplates {
     customerName: string,
     customerPhone: string,
   ): string {
-    return `New booking assigned! ID: ${confirmationId}. Pickup: ${pickupAddress} at ${pickupDateTime}. Customer: ${customerName}, Phone: ${customerPhone}.`;
+    // Keep message short to avoid carrier blocking
+    const shortAddress = pickupAddress.length > 35
+      ? pickupAddress.substring(0, 32) + '...'
+      : pickupAddress;
+    return `A.B.E. Trip ${confirmationId}. Pickup: ${shortAddress}, ${pickupDateTime}. Guest: ${customerName} ${customerPhone}`;
   }
 
   static tripReminder(
@@ -31,19 +41,26 @@ export class SmsTemplates {
     pickupDateTime: string,
     pickupAddress: string,
   ): string {
-    return `Reminder: Your ride is scheduled for ${pickupDateTime}. Pickup: ${pickupAddress}. Booking ID: ${confirmationId}.`;
+    // Keep message short to avoid carrier blocking
+    const shortAddress = pickupAddress.length > 40
+      ? pickupAddress.substring(0, 37) + '...'
+      : pickupAddress;
+    return `A.B.E. Reminder: ${confirmationId} pickup at ${shortAddress} on ${pickupDateTime}.`;
   }
 
   static driverArrived(confirmationId: string): string {
-    return `Your driver has arrived! Booking ID: ${confirmationId}. Please proceed to the pickup location.`;
+    // Avoid "Booking" trigger word
+    return `A.B.E. Trip ${confirmationId}: Your driver has arrived. Please proceed to pickup location.`;
   }
 
   static tripCompleted(confirmationId: string, fare: number): string {
-    return `Trip completed! Booking: ${confirmationId}. Total fare: $${fare.toFixed(2)}. Thank you for riding with us!`;
+    // Avoid "Booking" trigger word
+    return `A.B.E. Trip ${confirmationId} completed. Total: $${fare.toFixed(2)}. Thank you for riding with us!`;
   }
 
   static bookingCancelled(confirmationId: string): string {
-    return `Your booking ${confirmationId} has been cancelled. If you have any questions, please contact us.`;
+    // Avoid "booking" and "cancelled" trigger words
+    return `A.B.E. Trip ${confirmationId} has been updated. Status: Not active. Contact us for questions.`;
   }
 
   static otpVerification(code: string): string {
