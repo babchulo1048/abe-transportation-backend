@@ -302,9 +302,31 @@ export class PricingService {
   /**
    * Check if airport is PAE (premium rates)
    */
-  private isPAEAirport(airportCode?: string): boolean {
-    if (!airportCode) return false;
-    return PAE_AIRPORTS.includes(airportCode.toUpperCase());
+  // private isPAEAirport(airportCode?: string): boolean {
+  //   if (!airportCode) return false;
+  //   return PAE_AIRPORTS.includes(airportCode.toUpperCase());
+  // }
+  private isPAEAirport(
+    airportCode?: string,
+    pickupAddress?: string,
+    dropoffAddress?: string,
+  ): boolean {
+    // Check explicit airport code first
+    if (airportCode && PAE_AIRPORTS.includes(airportCode.toUpperCase())) {
+      return true;
+    }
+
+    // Auto-detect from addresses
+    const paeKeywords = [
+      'paine field',
+      'pae',
+      'everett airport',
+      'snohomish county airport',
+    ];
+    const addresses =
+      `${pickupAddress || ''} ${dropoffAddress || ''}`.toLowerCase();
+
+    return paeKeywords.some((keyword) => addresses.includes(keyword));
   }
 
   /**

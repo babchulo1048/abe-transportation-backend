@@ -95,6 +95,46 @@ import { EmailService } from './email/email.service';
 
 @Injectable()
 export class NotificationsService {
+  // Helper function at the top of the class
+  private formatDateTime(dateValue: any): string {
+    if (!dateValue) {
+      return 'Date TBD';
+    }
+
+    // If it's already a formatted string (contains comma or "at"), return as-is
+    if (
+      typeof dateValue === 'string' &&
+      (dateValue.includes(',') || dateValue.includes(' at '))
+    ) {
+      return dateValue;
+    }
+
+    try {
+      const date = new Date(dateValue);
+
+      // Check if date is valid
+      if (isNaN(date.getTime())) {
+        // If invalid date but we have a string, return it
+        if (typeof dateValue === 'string' && dateValue.length > 0) {
+          return dateValue;
+        }
+        return 'Date TBD';
+      }
+
+      // Format: "Jan 30, 2026 at 2:30 PM"
+      return date.toLocaleString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true,
+      });
+    } catch (error) {
+      return 'Date TBD';
+    }
+  }
+
   private readonly logger = new Logger(NotificationsService.name);
 
   constructor(
@@ -104,26 +144,36 @@ export class NotificationsService {
 
   async notifyBookingCreated(booking: any): Promise<void> {
     try {
-      const pickupDateTime = new Date(booking.pickupDateTime).toLocaleString();
+      // pickupDateTime might already be formatted as a string from bookings.service.ts
+      const pickupDateTime =
+        typeof booking.pickupDateTime === 'string' &&
+        booking.pickupDateTime.includes(',')
+          ? booking.pickupDateTime // Already formatted
+          : this.formatDateTime(booking.pickupDateTime);
 
       // Send SMS to customer
       await this.smsService.sendBookingConfirmation(
         booking.passengerPhone,
         booking.confirmationId,
-        booking.pickupAddress,
+        booking.pickupAddress || 'Address TBD',
         pickupDateTime,
       );
 
       // Send Email to customer
-      await this.emailService.sendBookingConfirmation(booking.passengerEmail, {
-        passengerName: booking.passengerName,
-        confirmationId: booking.confirmationId,
-        pickupAddress: booking.pickupAddress,
-        dropoffAddress: booking.dropoffAddress,
-        pickupDateTime: pickupDateTime,
-        bookingType: booking.type,
-        estimatedFare: booking.estimatedFare || 0,
-      });
+      if (booking.passengerEmail) {
+        await this.emailService.sendBookingConfirmation(
+          booking.passengerEmail,
+          {
+            passengerName: booking.passengerName || 'Valued Customer',
+            confirmationId: booking.confirmationId,
+            pickupAddress: booking.pickupAddress || 'Address TBD',
+            dropoffAddress: booking.dropoffAddress || 'Address TBD',
+            pickupDateTime: pickupDateTime,
+            bookingType: booking.serviceType || booking.type || 'Transfer',
+            estimatedFare: booking.estimatedTotal || booking.estimatedFare || 0,
+          },
+        );
+      }
 
       this.logger.log(
         `Booking notifications sent for ${booking.confirmationId}`,
@@ -134,7 +184,7 @@ export class NotificationsService {
   }
 
   async notifyDriverAssigned(booking: any): Promise<void> {
-    const pickupDateTime = new Date(booking.pickupDateTime).toLocaleString();
+    const pickupDateTime = this.formatDateTime(booking.pickupDateTime);
     const vehicleInfo = `${booking.vehicle?.make} ${booking.vehicle?.model} (${booking.vehicle?.licensePlate})`;
 
     // Send SMS to customer (independent - don't block email)
