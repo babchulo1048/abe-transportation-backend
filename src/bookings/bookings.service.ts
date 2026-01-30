@@ -318,9 +318,85 @@ export class BookingsService {
       }
     }
 
+    // ✅ Recalculate pricing if distance, vehicleType, serviceType, or add-ons changed
+    const shouldRecalculatePricing =
+      updateBookingDto.distanceMiles !== undefined ||
+      updateBookingDto.vehicleType !== undefined ||
+      updateBookingDto.serviceType !== undefined ||
+      updateBookingDto.meetAndGreet !== undefined ||
+      updateBookingDto.childSeatRearFacing !== undefined ||
+      updateBookingDto.childSeatForwardFacing !== undefined ||
+      updateBookingDto.boosterSeat !== undefined ||
+      updateBookingDto.petTransport !== undefined ||
+      updateBookingDto.hours !== undefined;
+
+    if (shouldRecalculatePricing) {
+      // Use updated values or fall back to existing booking values (convert Decimal to number)
+      const distance = Number(
+        updateBookingDto.distanceMiles ?? booking.distanceMiles ?? 10,
+      );
+      const vehicleType =
+        updateBookingDto.vehicleType ?? booking.vehicleType ?? 'SEDAN';
+      const serviceType =
+        updateBookingDto.serviceType ?? booking.serviceType ?? 'POINT_TO_POINT';
+      const hours = updateBookingDto.hours ?? booking.hours ?? 3;
+      const meetAndGreet =
+        updateBookingDto.meetAndGreet ?? booking.meetAndGreet ?? false;
+      const childSeatRearFacing =
+        updateBookingDto.childSeatRearFacing ?? booking.childSeatRearFacing ?? 0;
+      const childSeatForwardFacing =
+        updateBookingDto.childSeatForwardFacing ??
+        booking.childSeatForwardFacing ??
+        0;
+      const boosterSeat =
+        updateBookingDto.boosterSeat ?? booking.boosterSeat ?? 0;
+
+      // Get pickup date/time for pricing calculation
+      const pickupDateTimeStr =
+        updateBookingDto.pickupDateTime ?? booking.pickupDateTime;
+      const pickupDateObj = pickupDateTimeStr
+        ? new Date(pickupDateTimeStr)
+        : new Date();
+      const pickupDate = pickupDateObj.toISOString().split('T')[0];
+      const pickupTime = pickupDateObj.toTimeString().slice(0, 5);
+
+      // Calculate new pricing
+      const pricingBreakdown = this.pricingService.calculateQuote({
+        serviceType: serviceType as any,
+        vehicleType: vehicleType,
+        distance: distance,
+        pickupDate: pickupDate,
+        pickupTime: pickupTime,
+        hours: hours,
+        meetAndGreet: meetAndGreet,
+        childSeatRearFacing: childSeatRearFacing,
+        childSeatForwardFacing: childSeatForwardFacing,
+        boosterSeat: boosterSeat,
+      });
+
+      // Add pricing to update data
+      updateBookingDto.baseFare = pricingBreakdown.baseFare;
+      updateBookingDto.bookingAdminFee = pricingBreakdown.bookingAdminFee;
+      updateBookingDto.serviceCharge = pricingBreakdown.serviceCharge;
+      updateBookingDto.afterHoursSurcharge = pricingBreakdown.afterHoursSurcharge;
+      updateBookingDto.holidaySurcharge = pricingBreakdown.holidaySurcharge;
+      updateBookingDto.estimatedTotal = pricingBreakdown.estimatedTotal;
+      updateBookingDto.distanceMiles = distance;
+      updateBookingDto.rateType = pricingBreakdown.rateType;
+
+      this.logger.log(
+        `Recalculated pricing for booking ${id}: $${pricingBreakdown.estimatedTotal} (distance: ${distance} mi)`,
+      );
+    }
+
+    // Clean up undefined values before sending to Prisma
+    const cleanedData = Object.fromEntries(
+      Object.entries(updateBookingDto).filter(([_, v]) => v !== undefined),
+    );
+
     return this.prisma.booking.update({
       where: { id },
-      data: updateBookingDto,
+      data: cleanedData,
       include: {
         user: {
           select: { id: true, name: true, email: true },

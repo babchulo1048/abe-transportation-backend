@@ -171,6 +171,10 @@
       dropoffAddress     String?
       pickupDateTime     DateTime
       hours              Int?          // For HOURLY_CHARTER only
+      airportCode        String?       // SEA, PAE, BFI for airport transfers
+      passengerCount     Int?
+      luggageCount       Int?
+      rateType           String?       // STANDARD or PAE
 
       // Assignment
       driverId           String?
@@ -187,7 +191,7 @@
 
         // NEW FIELDS - Add these to your Booking model
       serviceType           ServiceType  @default(AIRPORT_TRANSFER)
-      vehicleType    VehicleType?
+      vehicleType           String?      // SEDAN, SUV, VAN_10, VAN_14
       bookingStatus         BookingStatus @default(PENDING_REVIEW)
       
       // Pricing breakdown fields

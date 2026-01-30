@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Query, UseGuards } from '@nestjs/common';
 import { PricingService } from './pricing.service';
 import { DistanceService } from './distance.service';
 import { CalculateQuoteDto } from './dto/calculate-quote.dto';
@@ -40,7 +40,7 @@ export class PricingController {
    */
   @Public()
   @Get('geocode')
-  async geocode(@Body('address') address: string) {
+  async geocode(@Query('address') address: string) {
     return this.distanceService.geocodeAddress(address);
   }
 
@@ -51,8 +51,8 @@ export class PricingController {
   @Public()
   @Get('distance')
   async getDistance(
-    @Body('origin') origin: string,
-    @Body('destination') destination: string,
+    @Query('origin') origin: string,
+    @Query('destination') destination: string,
   ) {
     return this.distanceService.getDistanceMatrix(origin, destination);
   }
@@ -64,8 +64,8 @@ export class PricingController {
   @Public()
   @Get('directions')
   async getDirections(
-    @Body('origin') origin: string,
-    @Body('destination') destination: string,
+    @Query('origin') origin: string,
+    @Query('destination') destination: string,
   ) {
     return this.distanceService.getDirections(origin, destination);
   }
