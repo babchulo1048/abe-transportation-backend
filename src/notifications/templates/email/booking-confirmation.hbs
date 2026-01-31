@@ -2,7 +2,7 @@
   <head>
     <meta charset='utf-8' />
     <meta name='viewport' content='width=device-width, initial-scale=1.0' />
-    <title>Booking Confirmation</title>
+    <title>Reservation Request Received</title>
     <style>
       body {
         font-family: Arial, sans-serif;
@@ -13,28 +13,47 @@
         padding: 20px;
       }
       .header {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
         color: white;
         padding: 30px;
         text-align: center;
         border-radius: 10px 10px 0 0;
+      }
+      .header h1 {
+        color: #d4af37;
+        margin: 0;
+        font-size: 28px;
       }
       .content {
         background: #f9f9f9;
         padding: 30px;
         border-radius: 0 0 10px 10px;
       }
+      .warning-box {
+        background: #fff3cd;
+        border: 2px solid #d4af37;
+        padding: 20px;
+        margin: 20px 0;
+        border-radius: 8px;
+      }
+      .warning-box h3 {
+        color: #856404;
+        margin-top: 0;
+        font-size: 18px;
+      }
+      .warning-box p {
+        margin-bottom: 0;
+        color: #856404;
+      }
       .booking-details {
         background: white;
         padding: 20px;
         border-radius: 8px;
         margin: 20px 0;
-        border-left: 4px solid #667eea;
+        border-left: 4px solid #d4af37;
       }
       .detail-row {
-        display: flex;
-        justify-content: space-between;
-        padding: 10px 0;
+        padding: 8px 0;
         border-bottom: 1px solid #eee;
       }
       .detail-row:last-child {
@@ -46,37 +65,99 @@
       }
       .value {
         color: #333;
+        margin-left: 10px;
       }
-      .confirmation-id {
-        font-size: 24px;
+      .reference-id {
+        font-size: 22px;
         font-weight: bold;
-        color: #667eea;
+        color: #1a1a2e;
         text-align: center;
         margin: 20px 0;
+        padding: 15px;
+        background: white;
+        border-radius: 8px;
+      }
+      .next-steps {
+        background: white;
+        padding: 20px;
+        border-radius: 8px;
+        margin: 20px 0;
+      }
+      .next-steps h3 {
+        color: #1a1a2e;
+        margin-top: 0;
+      }
+      .next-steps ol {
+        padding-left: 20px;
+      }
+      .next-steps li {
+        margin-bottom: 12px;
+      }
+      .important-notices {
+        background: white;
+        padding: 20px;
+        border-radius: 8px;
+        margin: 20px 0;
+      }
+      .important-notices h3 {
+        color: #1a1a2e;
+        margin-top: 0;
+      }
+      .important-notices ul {
+        padding-left: 20px;
+      }
+      .important-notices li {
+        margin-bottom: 12px;
       }
       .footer {
         text-align: center;
         margin-top: 30px;
+        padding-top: 20px;
+        border-top: 1px solid #ddd;
+      }
+      .footer-brand {
+        font-weight: bold;
+        color: #1a1a2e;
+        margin-bottom: 5px;
+      }
+      .footer-tagline {
+        font-style: italic;
         color: #666;
-        font-size: 12px;
+        margin-bottom: 15px;
+      }
+      .footer-contact {
+        color: #666;
+        font-size: 14px;
+      }
+      a {
+        color: #1a1a2e;
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
       }
     </style>
   </head>
   <body>
     <div class='header'>
-      <h1>Booking Confirmed! ✓</h1>
+      <h1>Reservation Request Received</h1>
     </div>
     <div class='content'>
-      <p>Hello <strong>{{passengerName}}</strong>,</p>
-      <p>Your Abe Town Car Service ride has been successfully booked!</p>
+      <p style="font-size: 16px;">Dear <strong>{{passengerName}}</strong>,</p>
 
-      <div class='confirmation-id'>
-        Confirmation ID:
-        {{confirmationId}}
+      <p>Thank you for choosing <strong>Absolute Best Executives (A.B.E.)</strong>. We have received your online reservation request (Reference: <strong>#{{confirmationId}}</strong>).</p>
+
+      <div class='warning-box'>
+        <h3>⚠️ PLEASE NOTE: THIS IS NOT A CONFIRMATION</h3>
+        <p>This is a <strong>Reservation Request</strong>. Service is not guaranteed until it has been reviewed for availability and officially accepted by the A.B.E. team. By making this request, you acknowledge that you have read and agree to our complete <a href='https://abetowncar.com/terms' style='color: #856404; font-weight: bold;'>Terms and Conditions</a>.</p>
+      </div>
+
+      <div class='reference-id'>
+        Reference Number: #{{confirmationId}}
       </div>
 
       <div class='booking-details'>
-        <h3>Trip Details</h3>
+        <h3>Your Trip Request</h3>
         <div class='detail-row'>
           <span class='label'>Pickup Location:</span>
           <span class='value'>{{pickupAddress}}</span>
@@ -90,31 +171,46 @@
           <span class='value'>{{pickupDateTime}}</span>
         </div>
         <div class='detail-row'>
-          <span class='label'>Booking Type:</span>
+          <span class='label'>Service Type:</span>
           <span class='value'>{{bookingType}}</span>
         </div>
         <div class='detail-row'>
-          <span class='label'>Estimated Fare:</span>
+          <span class='label'>Estimated Quote:</span>
           <span class='value'>${{estimatedFare}}</span>
         </div>
       </div>
 
-      <p><strong>What's Next?</strong></p>
-      <ul>
-        <li>We'll assign a professional driver shortly</li>
-        <li>You'll receive driver details via SMS and email</li>
-        <li>Your driver will contact you before pickup</li>
-      </ul>
+      <div class='next-steps'>
+        <h3>What Happens Next?</h3>
+        <ol>
+          <li><strong>Specialist Review:</strong> An executive specialist is currently verifying your trip details, route, and timing.</li>
+          <li><strong>Final Quote:</strong> You will receive a second email containing your <strong>Confirmed Invoice</strong>. This will include the verified base rate, our standard 20% service charge (gratuity), and the $2.00 administrative fee.</li>
+          <li><strong>Confirmation:</strong> Once you receive the confirmed invoice, your vehicle is secured for your journey—regardless of whether you choose to pay in advance or at the time of service.</li>
+        </ol>
+      </div>
 
-      <p>Please save your confirmation ID for reference.</p>
-      <p>If you need to make changes or cancel, please contact us immediately.</p>
+      <div class='important-notices'>
+        <h3>Important Notices:</h3>
+        <ul>
+          <li><strong>The 5-Hour Rule:</strong> If you have not received a confirmation via text or email within 5 hours of this request, please contact our office immediately at <a href='tel:+12068614466'>(206) 861-4466</a>.</li>
+          <li><strong>Urgent Bookings:</strong> For reservations required within the next 4 hours, you must call us at <a href='tel:+12068614466'>(206) 861-4466</a> to ensure immediate vehicle availability.</li>
+          <li><strong>Cancellation Policy:</strong> Changes or cancellations must be made via email by replying to this thread. We do not accept cancellations via phone calls, voicemails, or text messages.</li>
+          <li><strong>Round Trips:</strong> For the best results and guaranteed availability, please book and confirm your return journey as soon as possible.</li>
+        </ul>
+      </div>
 
-      <p>Thank you for choosing Abe Town Car Service!</p>
-      <p><strong>The Abe Town Car Service Team</strong></p>
-    </div>
-    <div class='footer'>
-      <p>© 2026 Abe Town Car Service. All rights reserved.</p>
-      <p>Support: support@abetowncar.com | Phone: +1-234-567-8900</p>
+      <p style="margin-top: 30px;">Thank you for making us your premier choice for executive transport in the PNW.</p>
+
+      <div class='footer'>
+        <p class='footer-brand'>Absolute | Best | Executives</p>
+        <p class='footer-tagline'>Consistent Quality You Can Depend On</p>
+        <div class='footer-contact'>
+          <p>Web: <a href='https://abetowncar.com'>Abetowncar.com</a></p>
+          <p>Main Office: <a href='tel:+12068614466'>(206) 861-4466</a></p>
+          <p>Email: <a href='mailto:info@abetowncar.com'>info@abetowncar.com</a></p>
+          <p style='margin-top: 15px; font-size: 12px; color: #999;'>17 years Offering Consistent Quality You Can Depend On</p>
+        </div>
+      </div>
     </div>
   </body>
 </html>

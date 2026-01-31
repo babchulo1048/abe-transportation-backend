@@ -181,6 +181,45 @@ export class DistanceService {
     }
   }
 
+  /**
+   * Calculate straight-line distance from Seattle center (for hourly validation)
+   * Seattle center coordinates: 47.6062° N, 122.3321° W
+   */
+  calculateDistanceFromSeattle(lat: number, lng: number): number {
+    const SEATTLE_LAT = 47.6062;
+    const SEATTLE_LNG = -122.3321;
+    return this.haversineDistance(SEATTLE_LAT, SEATTLE_LNG, lat, lng);
+  }
+
+  /**
+   * Haversine formula to calculate distance between two points on Earth
+   * Returns distance in miles
+   */
+  private haversineDistance(
+    lat1: number,
+    lng1: number,
+    lat2: number,
+    lng2: number,
+  ): number {
+    const R = 3959; // Earth's radius in miles
+    const dLat = this.toRadians(lat2 - lat1);
+    const dLng = this.toRadians(lng2 - lng1);
+
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(this.toRadians(lat1)) *
+        Math.cos(this.toRadians(lat2)) *
+        Math.sin(dLng / 2) *
+        Math.sin(dLng / 2);
+
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return Math.round(R * c * 10) / 10; // Round to 1 decimal
+  }
+
+  private toRadians(degrees: number): number {
+    return degrees * (Math.PI / 180);
+  }
+
   private validateApiKey(): void {
     if (!this.apiKey) {
       throw new HttpException(

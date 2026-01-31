@@ -22,15 +22,18 @@ import {
   CRUISE_FLAT_RATES,
   SPECIAL_EVENTS_PREMIUM,
   PAE_AIRPORTS,
+  HOURLY_MAX_RADIUS_MILES,
 } from './constants/pricing.constants';
 import {
   PricingInput,
   PricingBreakdown,
   TierCalculation,
 } from './interfaces/pricing.interface';
+import { DistanceService } from './distance.service';
 
 @Injectable()
 export class PricingService {
+  constructor(private distanceService: DistanceService) {}
   /**
    * Main entry point for calculating a quote
    */
@@ -125,6 +128,68 @@ export class PricingService {
       rateType,
     };
   }
+
+  /**
+   * Validate hourly booking locations are within 20-mile radius of Seattle
+   */
+  async validateHourlyBookingRadius(
+    pickupLocation: string,
+    dropoffLocation: string,
+  ): Promise<{
+    valid: boolean;
+    message?: string;
+    distances?: { pickup: number; dropoff: number };
+  }> {
+    try {
+      // Geocode both locations
+      const pickupGeo =
+        await this.distanceService.geocodeAddress(pickupLocation);
+      const dropoffGeo =
+        await this.distanceService.geocodeAddress(dropoffLocation);
+
+      // Calculate distances from Seattle
+      const pickupDistance = this.distanceService.calculateDistanceFromSeattle(
+        pickupGeo.lat,
+        pickupGeo.lng,
+      );
+      const dropoffDistance = this.distanceService.calculateDistanceFromSeattle(
+        dropoffGeo.lat,
+        dropoffGeo.lng,
+      );
+
+      // Check if both are within radius
+      const pickupValid = pickupDistance <= HOURLY_MAX_RADIUS_MILES;
+      const dropoffValid = dropoffDistance <= HOURLY_MAX_RADIUS_MILES;
+
+      if (!pickupValid || !dropoffValid) {
+        let message = `Hourly service is only available within ${HOURLY_MAX_RADIUS_MILES}-mile radius of Seattle. `;
+
+        if (!pickupValid) {
+          message += `Pickup location is ${pickupDistance} miles from Seattle. `;
+        }
+        if (!dropoffValid) {
+          message += `Dropoff location is ${dropoffDistance} miles from Seattle.`;
+        }
+
+        return {
+          valid: false,
+          message,
+          distances: { pickup: pickupDistance, dropoff: dropoffDistance },
+        };
+      }
+
+      return {
+        valid: true,
+        distances: { pickup: pickupDistance, dropoff: dropoffDistance },
+      };
+    } catch (error) {
+      // If geocoding fails, allow the booking (don't block due to technical issues)
+      this.logger?.warn(`Hourly validation failed: ${error.message}`);
+      return { valid: true };
+    }
+  }
+
+  private logger = { warn: (msg: string) => console.warn(msg) }; // Add simple logger
 
   /**
    * 4-Tier Distance-Based Pricing Calculation
