@@ -26,6 +26,9 @@ export interface PricingInput {
 
   // Hourly specific
   hours?: number;
+
+  // Multi-stop
+  stops?: { address: string; stopOrder: number }[];
 }
 
 export interface PricingBreakdown {
@@ -56,6 +59,10 @@ export interface PricingBreakdown {
   vehicleType: string;
   serviceType: string;
   rateType: string;
+
+  // Multi-stop
+  additionalStops?: number;
+  additionalStopFee?: number;
 }
 
 export interface TierCalculation {

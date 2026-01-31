@@ -23,6 +23,7 @@ import {
   SPECIAL_EVENTS_PREMIUM,
   PAE_AIRPORTS,
   HOURLY_MAX_RADIUS_MILES,
+  ADDITIONAL_STOP_FEE,
 } from './constants/pricing.constants';
 import {
   PricingInput,
@@ -93,13 +94,22 @@ export class PricingService {
     );
     const boosterSeatFee = (input.boosterSeat || 0) * BOOSTER_SEAT_FEE;
 
+    // Calculate additional stop fees
+    const additionalStops = input.stops?.length || 0;
+    const additionalStopFee = this.roundToTwo(
+      additionalStops * ADDITIONAL_STOP_FEE,
+    );
+
     // Calculate totals
     const subtotal = baseFareResult.subtotal;
-    const serviceCharge = this.roundToTwo(subtotal * SERVICE_CHARGE_PERCENTAGE);
+    const serviceCharge = this.roundToTwo(
+      (subtotal + additionalStopFee) * SERVICE_CHARGE_PERCENTAGE,
+    );
     const adminFee = ADMIN_FEE;
 
     const estimatedTotal = this.roundToTwo(
       subtotal +
+        additionalStopFee +
         serviceCharge +
         adminFee +
         afterHoursSurcharge +
@@ -115,12 +125,14 @@ export class PricingService {
       distanceMiles: input.distance || 0,
       serviceCharge,
       adminFee,
-      bookingAdminFee: adminFee, // Alias for backward compatibility
+      bookingAdminFee: adminFee,
       afterHoursSurcharge,
       holidaySurcharge,
       meetAndGreetFee,
       childSeatFees,
       boosterSeatFee,
+      additionalStops, // ADD THIS
+      additionalStopFee, // ADD THIS
       subtotal,
       estimatedTotal,
       vehicleType: vehicleType,

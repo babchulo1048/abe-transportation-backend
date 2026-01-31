@@ -8,10 +8,14 @@ import {
   IsBoolean,
   IsInt,
   IsNumber,
+  IsArray,
+  ValidateNested,
   Min,
   Max,
+  MaxLength,
   IsDateString,
 } from 'class-validator';
+import { Type } from 'class-transformer';
 
 export enum ServiceType {
   AIRPORT_TRANSFER = 'AIRPORT_TRANSFER',
@@ -19,6 +23,18 @@ export enum ServiceType {
   CRUISE_LEISURE = 'CRUISE_LEISURE',
   SPECIAL_EVENTS = 'SPECIAL_EVENTS',
   AS_DIRECTED_HOURLY = 'AS_DIRECTED_HOURLY',
+}
+
+// Multi-stop DTO
+export class BookingStopDto {
+  @IsString()
+  @MaxLength(500)
+  address: string;
+
+  @IsInt()
+  @Min(1)
+  @Max(5)
+  stopOrder: number;
 }
 
 export class CreateBookingRequestDto {
@@ -128,4 +144,11 @@ export class CreateBookingRequestDto {
   @Min(1)
   @Max(24)
   hours?: number; // Hours for hourly service
+
+  // Multi-stop feature
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => BookingStopDto)
+  stops?: BookingStopDto[];
 }

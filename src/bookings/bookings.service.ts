@@ -48,6 +48,8 @@ export class BookingsService {
       boosterSeat: createBookingDto.boosterSeat,
       petTransport: createBookingDto.petTransport,
       hours: createBookingDto.hours,
+      // Multi-stop
+      stops: createBookingDto.stops,
       // Legacy fields
       pickupLocation: createBookingDto.pickupLocation,
       dropoffLocation: createBookingDto.dropoffLocation,
@@ -85,7 +87,7 @@ export class BookingsService {
     // 3. Create booking with PENDING_REVIEW status
     const booking = await this.prisma.booking.create({
       data: {
-        confirmationId: this.generateConfirmationId(),
+        confirmationId: await this.generateConfirmationId(),
         passengerName: `${createBookingDto.firstName} ${createBookingDto.lastName}`,
         passengerPhone: createBookingDto.phone,
         passengerEmail: createBookingDto.email,
@@ -109,6 +111,19 @@ export class BookingsService {
         petTransport: createBookingDto.petTransport || false,
         specialInstructions: createBookingDto.specialInstructions,
         ...(createBookingDto.userId ? { userId: createBookingDto.userId } : {}),
+        // Multi-stop
+        additionalStopFee: pricingBreakdown.additionalStopFee || 0,
+        stops: createBookingDto.stops?.length
+          ? {
+              create: createBookingDto.stops.map((stop) => ({
+                address: stop.address,
+                stopOrder: stop.stopOrder,
+              })),
+            }
+          : undefined,
+      },
+      include: {
+        stops: true, // Include stops in response
       },
     });
 
@@ -175,6 +190,9 @@ export class BookingsService {
               licensePlate: true,
             },
           },
+          stops: {
+            orderBy: { stopOrder: 'asc' },
+          },
         },
         orderBy: { createdAt: 'desc' },
       }),
@@ -226,6 +244,9 @@ export class BookingsService {
             color: true,
             licensePlate: true,
           },
+        },
+        stops: {
+          orderBy: { stopOrder: 'asc' },
         },
       },
     });
@@ -330,7 +351,7 @@ export class BookingsService {
       }
     }
 
-    // ✅ Recalculate pricing if distance, vehicleType, serviceType, or add-ons changed
+    // ✅ Recalculate pricing if distance, vehicleType, serviceType, add-ons, or stops changed
     const shouldRecalculatePricing =
       updateBookingDto.distanceMiles !== undefined ||
       updateBookingDto.vehicleType !== undefined ||
@@ -340,7 +361,8 @@ export class BookingsService {
       updateBookingDto.childSeatForwardFacing !== undefined ||
       updateBookingDto.boosterSeat !== undefined ||
       updateBookingDto.petTransport !== undefined ||
-      updateBookingDto.hours !== undefined;
+      updateBookingDto.hours !== undefined ||
+      updateBookingDto.stops !== undefined;
 
     if (shouldRecalculatePricing) {
       // Use updated values or fall back to existing booking values (convert Decimal to number)
@@ -404,10 +426,39 @@ export class BookingsService {
       );
     }
 
+    // Extract stops from DTO (handled separately as it's a relation)
+    const { stops: stopsData, ...bookingData } = updateBookingDto;
+
     // Clean up undefined values before sending to Prisma
     const cleanedData = Object.fromEntries(
-      Object.entries(updateBookingDto).filter(([_, v]) => v !== undefined),
+      Object.entries(bookingData).filter(([_, v]) => v !== undefined),
     );
+
+    // Handle stops update if provided
+    if (stopsData !== undefined) {
+      // Delete existing stops for this booking
+      await this.prisma.bookingStop.deleteMany({
+        where: { bookingId: id },
+      });
+
+      // Create new stops if any
+      if (stopsData.length > 0) {
+        await this.prisma.bookingStop.createMany({
+          data: stopsData.map((stop) => ({
+            bookingId: id,
+            address: stop.address,
+            stopOrder: stop.stopOrder,
+          })),
+        });
+
+        this.logger.log(`Updated ${stopsData.length} stops for booking ${id}`);
+      }
+
+      // Update additionalStopFee if not explicitly set
+      if (cleanedData.additionalStopFee === undefined) {
+        cleanedData.additionalStopFee = stopsData.length * 25;
+      }
+    }
 
     return this.prisma.booking.update({
       where: { id },
@@ -424,6 +475,9 @@ export class BookingsService {
         },
         vehicle: {
           select: { make: true, model: true, licensePlate: true },
+        },
+        stops: {
+          orderBy: { stopOrder: 'asc' },
         },
       },
     });
@@ -628,10 +682,26 @@ export class BookingsService {
     return { message: 'Booking cancelled successfully' };
   }
 
-  private generateConfirmationId(): string {
-    const timestamp = Date.now();
-    const random = Math.random().toString(36).substring(2, 6).toUpperCase();
-    return `BK-${timestamp}-${random}`;
+  private async generateConfirmationId(): Promise<string> {
+    const year = new Date().getFullYear();
+
+    // Count bookings created this year
+    const startOfYear = new Date(`${year}-01-01T00:00:00.000Z`);
+    const startOfNextYear = new Date(`${year + 1}-01-01T00:00:00.000Z`);
+
+    const count = await this.prisma.booking.count({
+      where: {
+        createdAt: {
+          gte: startOfYear,
+          lt: startOfNextYear,
+        },
+      },
+    });
+
+    // Next number is count + 1
+    const nextNumber = count + 1;
+
+    return `A.B.E. ${year}-${nextNumber}`;
   }
 
   private async getDriverProfileId(userId: string): Promise<string | null> {

@@ -1,322 +1,331 @@
-    generator client {
-      provider      = "prisma-client-js"
-      binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
-    }
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
+}
 
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
 
-    datasource db {
-      provider = "postgresql"
-      url      = env("DATABASE_URL")
-    }
+enum UserRole {
+  ADMIN
+  SUPERVISOR
+  DRIVER
+  CUSTOMER
+}
 
-    enum UserRole {
-      ADMIN
-      SUPERVISOR
-      DRIVER
-      CUSTOMER
-    }
+enum DriverStatus {
+  AVAILABLE
+  ON_TRIP
+  OFFLINE
+}
 
-    enum DriverStatus {
-      AVAILABLE
-      ON_TRIP
-      OFFLINE
-    }
+enum ServiceType {
+  AIRPORT_TRANSFER
+  POINT_TO_POINT
+  CRUISE_LEISURE
+  SPECIAL_EVENTS
+  AS_DIRECTED_HOURLY
+}
 
-    // NEW ENUMS - Add these enum definitions
-    enum ServiceType {
-      AIRPORT_TRANSFER
-      POINT_TO_POINT
-      CRUISE_LEISURE
-      SPECIAL_EVENTS
-      AS_DIRECTED_HOURLY
-    }
+enum VehicleType {
+  SEDAN
+  SUV
+  VAN_10
+  VAN_14
+}
 
-    enum VehicleType {
-      SEDAN
-      SUV
-      VAN_10
-      VAN_14
-    }
+enum BookingStatus {
+  PENDING_REVIEW        // Initial submission
+  QUOTE_SENT           // Admin sent quote to customer
+  QUOTE_APPROVED       // Customer approved quote
+  PAYMENT_RECEIVED     // Payment completed
+  CONFIRMED            // Booking confirmed and scheduled
+  DRIVER_ASSIGNED      // Driver assigned to booking
+  IN_PROGRESS          // Trip in progress
+  COMPLETED            // Trip completed
+  CANCELLED            // Booking cancelled
+  REJECTED             // Admin rejected booking
+}
 
-    enum BookingStatus {
-      PENDING_REVIEW        // Initial submission
-      QUOTE_SENT           // Admin sent quote to customer
-      QUOTE_APPROVED       // Customer approved quote
-      PAYMENT_RECEIVED     // Payment completed
-      CONFIRMED            // Booking confirmed and scheduled
-      DRIVER_ASSIGNED      // Driver assigned to booking
-      IN_PROGRESS          // Trip in progress
-      COMPLETED            // Trip completed
-      CANCELLED            // Booking cancelled
-      REJECTED             // Admin rejected booking
-    }
+enum BookingType {
+  AIRPORT_TRANSFER
+  HOURLY_CHARTER
+}
 
-    // Better Auth User Model
-    model User {
-      id            String    @id @default(uuid())
-      email         String    @unique
-      emailVerified Boolean   @default(false)
-      name          String
-      phone         String?
-      role          UserRole  @default(CUSTOMER)
-      createdAt     DateTime  @default(now())
-      updatedAt     DateTime  @updatedAt
+enum VehicleStatus {
+  ACTIVE
+  INACTIVE
+  MAINTENANCE
+  IN_USE
+}
 
-      // Better Auth Relations
-      accounts      Account[]
-      sessions      Session[]
+enum PaymentStatus {
+  UNPAID
+  PAID
+  FAILED
+  REFUNDED
+}
 
-      // Application Relations
-      driverProfile DriverProfile?
-      bookings      Booking[]
-      devices       NotificationDevice[]
-      notifications Notification[]
+// Better Auth User Model
+model User {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  name          String
+  phone         String?
+  role          UserRole  @default(CUSTOMER)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
-      @@index([email])
-      @@map("user")
-    }
+  // Better Auth Relations
+  accounts      Account[]
+  sessions      Session[]
 
-    // Better Auth Account Model (handles password and OAuth)
-    model Account {
-      id           String  @id @default(uuid())
-      userId       String
-      accountId    String
-      providerId   String
-      accessToken  String?
-      refreshToken String?
-      idToken      String?
-      expiresAt    DateTime?
-      password     String? // Hashed password for email/password auth
+  // Application Relations
+  driverProfile DriverProfile?
+  bookings      Booking[]
+  devices       NotificationDevice[]
+  notifications Notification[]
 
-      user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([email])
+  @@map("user")
+}
 
-      @@unique([providerId, accountId])
-      @@map("account")
-    }
+// Better Auth Account Model
+model Account {
+  id           String  @id @default(uuid())
+  userId       String
+  accountId    String
+  providerId   String
+  accessToken  String?
+  refreshToken String?
+  idToken      String?
+  expiresAt    DateTime?
+  password     String?
 
-    // Better Auth Session Model
-    model Session {
-      id        String   @id @default(uuid())
-      userId    String
-      expiresAt DateTime
-      ipAddress String?
-      userAgent String?
-      token     String   @unique
-      createdAt DateTime @default(now())
-      updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-      user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([providerId, accountId])
+  @@map("account")
+}
 
-      @@index([userId])
-      @@index([token])
-      @@map("session")
-    }
+// Better Auth Session Model
+model Session {
+  id        String   @id @default(uuid())
+  userId    String
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-    // Better Auth Verification Model (for email verification, password reset)
-    model Verification {
-      id         String   @id @default(uuid())
-      identifier String
-      value      String
-      expiresAt  DateTime
-      createdAt  DateTime @default(now())
-      updatedAt  DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-      @@unique([identifier, value])
-      @@map("verification")
-    }
+  @@index([userId])
+  @@index([token])
+  @@map("session")
+}
 
-    model DriverProfile {
-      id                  String       @id @default(uuid())
-      userId              String       @unique
-      licenseNumber       String       @unique
-      licenseExpiryDate   DateTime
-      insuranceExpiryDate DateTime
-      status              DriverStatus @default(OFFLINE)
-      createdAt           DateTime     @default(now())
-      updatedAt           DateTime     @updatedAt
+// Better Auth Verification Model
+model Verification {
+  id         String   @id @default(uuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
-      user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-      bookings Booking[]
+  @@unique([identifier, value])
+  @@map("verification")
+}
 
-      @@index([userId])
-      @@index([status])
-      @@map("driver_profiles")
-    }
+model DriverProfile {
+  id                  String       @id @default(uuid())
+  userId              String       @unique
+  licenseNumber       String       @unique
+  licenseExpiryDate   DateTime
+  insuranceExpiryDate DateTime
+  status              DriverStatus @default(OFFLINE)
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
 
-    enum BookingType {
-      AIRPORT_TRANSFER
-      HOURLY_CHARTER
-    }
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookings Booking[]
 
-    enum VehicleStatus {
-      ACTIVE
-      INACTIVE
-      MAINTENANCE
-      IN_USE
-    }
+  @@index([userId])
+  @@index([status])
+  @@map("driver_profiles")
+}
 
-    model Booking {
-      id                 String        @id @default(uuid())
-      type               BookingType?
-      confirmationId     String        @unique
+// Multi-stop feature
+model BookingStop {
+  id          String   @id @default(uuid())
+  bookingId   String
+  booking     Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  address     String
+  stopOrder   Int      // 1, 2, 3... for stop sequence
+  createdAt   DateTime @default(now())
 
-      // Customer Information
-      userId             String?
-      passengerName      String
-      passengerPhone     String
-      passengerEmail     String?
+  @@index([bookingId])
+  @@map("booking_stops")
+}
 
-      // Trip Details
-      pickupAddress      String
-      dropoffAddress     String?
-      pickupDateTime     DateTime
-      hours              Int?          // For HOURLY_CHARTER only
-      airportCode        String?       // SEA, PAE, BFI for airport transfers
-      passengerCount     Int?
-      luggageCount       Int?
-      rateType           String?       // STANDARD or PAE
+model Booking {
+  id                 String        @id @default(uuid())
+  type               BookingType?
+  confirmationId     String        @unique
 
-      // Assignment
-      driverId           String?
-      vehicleId          String?
+  // Customer Information
+  userId             String?
+  passengerName      String
+  passengerPhone     String
+  passengerEmail     String?
 
-      // Additional
-      specialInstructions String?
+  // Trip Details
+  pickupAddress      String
+  dropoffAddress     String?
+  pickupDateTime     DateTime
+  hours              Int?          // For HOURLY_CHARTER only
+  airportCode        String?       // SEA, PAE, BFI for airport transfers
+  passengerCount     Int?
+  luggageCount       Int?
+  rateType           String?       // STANDARD or PAE
 
-      calculatedFare Float?
-      payment        Payment?
+  // Assignment
+  driverId           String?
+  vehicleId          String?
 
-       // Trip calculation fields
-      distanceMiles     Decimal?     @db.Decimal(10, 2)  // Calculated distance
+  // Additional
+  specialInstructions String?
 
-        // NEW FIELDS - Add these to your Booking model
-      serviceType           ServiceType  @default(AIRPORT_TRANSFER)
-      vehicleType           String?      // SEDAN, SUV, VAN_10, VAN_14
-      bookingStatus         BookingStatus @default(PENDING_REVIEW)
-      
-      // Pricing breakdown fields
-      baseFare              Decimal   @db.Decimal(10, 2)
-      bookingAdminFee       Decimal   @default(2.00) @db.Decimal(10, 2)
-      serviceCharge         Decimal   @db.Decimal(10, 2) // 20% of baseFare
-      afterHoursSurcharge   Decimal   @default(0.00) @db.Decimal(10, 2)
-      holidaySurcharge      Decimal   @default(0.00) @db.Decimal(10, 2)
-      estimatedTotal        Decimal   @db.Decimal(10, 2)
-      finalQuoteAmount      Decimal?  @db.Decimal(10, 2) // Set by admin
-      
-      // Premium upgrades
-      meetAndGreet          Boolean   @default(false)
-      childSeatRearFacing   Int       @default(0) // Quantity
-      childSeatForwardFacing Int      @default(0) // Quantity
-      boosterSeat           Int       @default(0) // Quantity
-      petTransport          Boolean   @default(false)
-      
-      // Workflow tracking
-      quoteEmailSentAt      DateTime?
-      quoteApprovedAt       DateTime?
-      adminReviewedBy       String?   // User ID who reviewed
-      adminReviewNotes      String?   @db.Text
+  calculatedFare Float?
+  payment        Payment?
 
-      // Timestamps
-      createdAt          DateTime      @default(now())
-      updatedAt          DateTime      @updatedAt
+  // Trip calculation fields
+  distanceMiles     Decimal?     @db.Decimal(10, 2)
 
-      // Relations
-      user    User?           @relation(fields: [userId], references: [id])
-      driver  DriverProfile?  @relation(fields: [driverId], references: [id])
-      vehicle Vehicle?        @relation(fields: [vehicleId], references: [id])
+  // Service and vehicle type
+  serviceType           ServiceType   @default(AIRPORT_TRANSFER)
+  vehicleType           String?       // SEDAN, SUV, VAN_10, VAN_14
+  bookingStatus         BookingStatus @default(PENDING_REVIEW)
 
-      @@index([userId])
-      @@index([driverId])
-      @@index([bookingStatus])
-      @@index([pickupDateTime])
-      @@map("bookings")
-    }
+  // Pricing breakdown fields
+  baseFare              Decimal   @db.Decimal(10, 2)
+  bookingAdminFee       Decimal   @default(2.00) @db.Decimal(10, 2)
+  serviceCharge         Decimal   @db.Decimal(10, 2) // 20% of baseFare
+  afterHoursSurcharge   Decimal   @default(0.00) @db.Decimal(10, 2)
+  holidaySurcharge      Decimal   @default(0.00) @db.Decimal(10, 2)
+  estimatedTotal        Decimal   @db.Decimal(10, 2)
+  finalQuoteAmount      Decimal?  @db.Decimal(10, 2) // Set by admin
 
-    model Vehicle {
-      id            String        @id @default(uuid())
-      make          String
-      model         String
-      year          Int
-      color         String
-      licensePlate  String        @unique
-      capacity      Int           @default(4)
-      status        VehicleStatus @default(ACTIVE)
-      imageFilename String?       // NEW: Image URL for vehicle
-      description   String?       // NEW: Vehicle description
+  // Multi-stop fields
+  stops               BookingStop[]
+  additionalStopFee   Decimal   @default(0.00) @db.Decimal(10, 2)
 
-      createdAt     DateTime      @default(now())
-      updatedAt     DateTime      @updatedAt
+  // Premium upgrades
+  meetAndGreet          Boolean   @default(false)
+  childSeatRearFacing   Int       @default(0) // Quantity
+  childSeatForwardFacing Int      @default(0) // Quantity
+  boosterSeat           Int       @default(0) // Quantity
+  petTransport          Boolean   @default(false)
 
-      // Relations
-      bookings      Booking[]
+  // Workflow tracking
+  quoteEmailSentAt      DateTime?
+  quoteApprovedAt       DateTime?
+  adminReviewedBy       String?   // User ID who reviewed
+  adminReviewNotes      String?   @db.Text
 
-      @@index([status])
-      @@index([licensePlate])
-      @@map("vehicles")
-    }
+  // Timestamps
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
 
+  // Relations
+  user    User?           @relation(fields: [userId], references: [id])
+  driver  DriverProfile?  @relation(fields: [driverId], references: [id])
+  vehicle Vehicle?        @relation(fields: [vehicleId], references: [id])
 
-    model NotificationDevice {
-      id String @id @default(uuid())
+  @@index([userId])
+  @@index([driverId])
+  @@index([bookingStatus])
+  @@index([pickupDateTime])
+  @@map("bookings")
+}
 
-      userId String
+model Vehicle {
+  id            String        @id @default(uuid())
+  make          String
+  model         String
+  year          Int
+  color         String
+  licensePlate  String        @unique
+  capacity      Int           @default(4)
+  status        VehicleStatus @default(ACTIVE)
+  imageFilename String?
+  description   String?
 
-      createdAt DateTime @default(now())
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
 
-      user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookings      Booking[]
 
-      @@map("notification_devices")
-    }
+  @@index([status])
+  @@index([licensePlate])
+  @@map("vehicles")
+}
 
-    model Notification {
-      id String @id @default(uuid())
+model NotificationDevice {
+  id String @id @default(uuid())
 
-      userId String
+  userId String
 
-      createdAt DateTime @default(now())
+  createdAt DateTime @default(now())
 
-      user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-      @@map("notifications")
-    }
+  @@map("notification_devices")
+}
 
-   // Payment Status Enum
-    enum PaymentStatus {
-      UNPAID
-      PAID
-      FAILED
-      REFUNDED
-    }
+model Notification {
+  id String @id @default(uuid())
 
-    // Pricing Settings Model
-    model PricingSettings {
-      id           String   @id @default(uuid())
-      baseFare     Float    @default(50.0)  // Base fare for airport transfers
-      perMileRate  Float    @default(3.50)  // Cost per mile
-      hourlyRate   Float    @default(75.0)  // Cost per hour for charter
-      minimumHours Int      @default(2)     // Minimum hours for hourly charter
-      createdAt    DateTime @default(now())
-      updatedAt    DateTime @updatedAt
+  userId String
 
-      @@map("pricing_settings")
-    }
+  createdAt DateTime @default(now())
 
-    // Payment Model
-    model Payment {
-      id              String        @id @default(uuid())
-      bookingId       String        @unique
-      squarePaymentId String?       @unique // Square payment ID
-      amount          Float
-      currency        String        @default("USD")
-      status          PaymentStatus @default(UNPAID)
-      paidAt          DateTime?
-      createdAt       DateTime      @default(now())
-      updatedAt       DateTime      @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-      booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  @@map("notifications")
+}
 
-      @@index([bookingId])
-      @@index([squarePaymentId])
-      @@map("payment")
-    }
+model PricingSettings {
+  id           String   @id @default(uuid())
+  baseFare     Float    @default(50.0)
+  perMileRate  Float    @default(3.50)
+  hourlyRate   Float    @default(75.0)
+  minimumHours Int      @default(2)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
+  @@map("pricing_settings")
+}
+
+model Payment {
+  id              String        @id @default(uuid())
+  bookingId       String        @unique
+  squarePaymentId String?       @unique
+  amount          Float
+  currency        String        @default("USD")
+  status          PaymentStatus @default(UNPAID)
+  paidAt          DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId])
+  @@index([squarePaymentId])
+  @@map("payment")
+}

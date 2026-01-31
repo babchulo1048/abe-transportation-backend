@@ -120,3 +120,9 @@ export const SPECIAL_EVENTS_PREMIUM = 0.2; // 20% premium
 // ===========================================
 export const PAE_AIRPORTS = ['PAE']; // Paine Field uses premium rates
 export const STANDARD_AIRPORTS = ['SEA', 'BFI']; // Standard rates
+
+// ===========================================
+// MULTI-STOP PRICING
+// ===========================================
+export const ADDITIONAL_STOP_FEE = 25.0;
+export const MAX_ADDITIONAL_STOPS = 5;
