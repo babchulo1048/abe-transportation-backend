@@ -1,16 +1,33 @@
 import {
   IsEnum,
   IsString,
-  IsDateString,
-  IsOptional,
-  IsInt,
-  Min,
-  MaxLength,
   IsEmail,
+  IsOptional,
+  IsBoolean,
+  IsInt,
+  IsNumber,
+  IsArray,
+  ValidateNested,
   ValidateIf,
-  IsUUID, // ADD THIS
+  Min,
+  Max,
+  MaxLength,
+  IsDateString,
+  IsUUID,
 } from 'class-validator';
+import { Type } from 'class-transformer';
 import { BookingType } from '@prisma/client';
+
+export class BookingStopDto {
+  @IsString()
+  @MaxLength(500)
+  address: string;
+
+  @IsInt()
+  @Min(1)
+  @Max(5)
+  stopOrder: number;
+}
 
 export class CreateBookingDto {
   @IsEnum(BookingType, {
@@ -53,6 +70,13 @@ export class CreateBookingDto {
   @IsString()
   @MaxLength(1000)
   specialInstructions?: string;
+
+  // Multi-stop feature
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => BookingStopDto)
+  stops?: BookingStopDto[];
 
   @IsUUID()
   vehicleId?: string;

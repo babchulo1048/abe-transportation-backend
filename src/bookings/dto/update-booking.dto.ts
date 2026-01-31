@@ -10,9 +10,26 @@ import {
   Min,
   Max,
   IsIn,
+  IsArray,
+  ValidateNested,
 } from 'class-validator';
 import { BookingStatus, ServiceType } from '@prisma/client';
 import { Type } from 'class-transformer';
+
+export class UpdateStopDto {
+  @IsOptional()
+  @IsString()
+  id?: string;
+
+  @IsString()
+  @MaxLength(500)
+  address: string;
+
+  @IsNumber()
+  @Min(1)
+  @Max(5)
+  stopOrder: number;
+}
 
 export class UpdateBookingDto {
   // === PASSENGER INFORMATION ===
@@ -180,4 +197,17 @@ export class UpdateBookingDto {
   @IsOptional()
   @IsEnum(BookingStatus)
   bookingStatus?: BookingStatus;
+
+  // === MULTI-STOP ===
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => UpdateStopDto)
+  stops?: UpdateStopDto[];
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  additionalStopFee?: number;
 }
