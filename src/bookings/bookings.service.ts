@@ -70,6 +70,18 @@ export class BookingsService {
       );
     }
 
+    // Validate hourly bookings are within 20-mile radius
+    if (createBookingDto.serviceType === 'AS_DIRECTED_HOURLY') {
+      const validation = await this.pricingService.validateHourlyBookingRadius(
+        createBookingDto.pickupLocation,
+        createBookingDto.dropoffLocation,
+      );
+
+      if (!validation.valid) {
+        throw new BadRequestException(validation.message);
+      }
+    }
+
     // 3. Create booking with PENDING_REVIEW status
     const booking = await this.prisma.booking.create({
       data: {
@@ -343,7 +355,9 @@ export class BookingsService {
       const meetAndGreet =
         updateBookingDto.meetAndGreet ?? booking.meetAndGreet ?? false;
       const childSeatRearFacing =
-        updateBookingDto.childSeatRearFacing ?? booking.childSeatRearFacing ?? 0;
+        updateBookingDto.childSeatRearFacing ??
+        booking.childSeatRearFacing ??
+        0;
       const childSeatForwardFacing =
         updateBookingDto.childSeatForwardFacing ??
         booking.childSeatForwardFacing ??
@@ -378,7 +392,8 @@ export class BookingsService {
       updateBookingDto.baseFare = pricingBreakdown.baseFare;
       updateBookingDto.bookingAdminFee = pricingBreakdown.bookingAdminFee;
       updateBookingDto.serviceCharge = pricingBreakdown.serviceCharge;
-      updateBookingDto.afterHoursSurcharge = pricingBreakdown.afterHoursSurcharge;
+      updateBookingDto.afterHoursSurcharge =
+        pricingBreakdown.afterHoursSurcharge;
       updateBookingDto.holidaySurcharge = pricingBreakdown.holidaySurcharge;
       updateBookingDto.estimatedTotal = pricingBreakdown.estimatedTotal;
       updateBookingDto.distanceMiles = distance;

@@ -32,7 +32,7 @@ export class EmailService {
     const html = EmailTemplates.bookingConfirmation(bookingData);
     return this.resendService.sendEmail(
       email,
-      `Booking Confirmed - ${bookingData.confirmationId}`,
+      `[ACTION REQUIRED] Reservation Request Received: #${bookingData.confirmationId}`,
       html,
     );
   }

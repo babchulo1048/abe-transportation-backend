@@ -34,6 +34,17 @@ export class PricingController {
     return this.pricingService.getPricingConstants();
   }
 
+  @Public()
+  @Post('validate-hourly-radius')
+  async validateHourlyRadius(
+    @Body() body: { pickupLocation: string; dropoffLocation: string },
+  ) {
+    return this.pricingService.validateHourlyBookingRadius(
+      body.pickupLocation,
+      body.dropoffLocation,
+    );
+  }
+
   /**
    * Geocode an address
    * GET /pricing/geocode?address=...
