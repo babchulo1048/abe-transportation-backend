@@ -1,18 +1,18 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ResendService } from './resend.service';
+import { SmtpService } from './smtp.service';
 import { EmailTemplates } from '../templates/email.templates';
 
 @Injectable()
 export class EmailService {
   private readonly logger = new Logger(EmailService.name);
 
-  constructor(private resendService: ResendService) {}
+  constructor(private smtpService: SmtpService) {}
 
   async sendWelcomeEmail(email: string, name: string): Promise<any> {
     const html = EmailTemplates.welcomeEmail({ name, email });
-    return this.resendService.sendEmail(
+    return this.smtpService.sendEmail(
       email,
-      'Welcome to Abe Town Car Service! 🚗',
+      'Welcome to Abe Town Car Service!',
       html,
     );
   }
@@ -30,9 +30,9 @@ export class EmailService {
     },
   ): Promise<any> {
     const html = EmailTemplates.bookingConfirmation(bookingData);
-    return this.resendService.sendEmail(
+    return this.smtpService.sendEmail(
       email,
-      `[ACTION REQUIRED] Reservation Request Received: #${bookingData.confirmationId}`,
+      `Booking Confirmed - ${bookingData.confirmationId}`,
       html,
     );
   }
@@ -54,12 +54,13 @@ export class EmailService {
     },
   ): Promise<any> {
     const html = EmailTemplates.driverAssignment(assignmentData);
-    return this.resendService.sendEmail(
+    return this.smtpService.sendEmail(
       email,
       `Driver Assigned - ${assignmentData.confirmationId}`,
       html,
     );
   }
+
   async sendDriverAssignmentToDriver(
     email: string,
     assignmentData: {
@@ -77,7 +78,7 @@ export class EmailService {
     },
   ): Promise<any> {
     const html = EmailTemplates.driverAssignmentToDriver(assignmentData);
-    return this.resendService.sendEmail(
+    return this.smtpService.sendEmail(
       email,
       `New Assignment - ${assignmentData.confirmationId}`,
       html,
@@ -97,7 +98,7 @@ export class EmailService {
     },
   ): Promise<any> {
     const html = EmailTemplates.paymentLinkEmail(paymentData);
-    return this.resendService.sendEmail(
+    return this.smtpService.sendEmail(
       email,
       `Complete Your Payment - ${paymentData.confirmationId}`,
       html,
@@ -123,7 +124,7 @@ export class EmailService {
     },
   ): Promise<any> {
     const html = EmailTemplates.bookingReceipt(receiptData);
-    return this.resendService.sendEmail(
+    return this.smtpService.sendEmail(
       email,
       `Receipt - ${receiptData.confirmationId}`,
       html,
@@ -137,7 +138,7 @@ export class EmailService {
   ): Promise<any> {
     const resetLink = `${process.env.BETTER_AUTH_URL || 'http://localhost:3000'}/reset-password?token=${resetToken}`;
     const html = EmailTemplates.passwordReset({ name, resetLink });
-    return this.resendService.sendEmail(
+    return this.smtpService.sendEmail(
       email,
       'Password Reset Request - Abe Town Car Service',
       html,
@@ -149,6 +150,6 @@ export class EmailService {
     subject: string,
     html: string,
   ): Promise<any> {
-    return this.resendService.sendEmail(email, subject, html);
+    return this.smtpService.sendEmail(email, subject, html);
   }
 }

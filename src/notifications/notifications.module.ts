@@ -5,7 +5,7 @@ import { NotificationsController } from './notifications.controller';
 import { SmsService } from './sms/sms.service';
 import { TwilioService } from './sms/twilio.service';
 import { EmailService } from './email/email.service';
-import { ResendService } from './email/resend.service';
+import { SmtpService } from './email/smtp.service';
 
 @Module({
   imports: [ConfigModule],
@@ -15,7 +15,7 @@ import { ResendService } from './email/resend.service';
     SmsService,
     TwilioService,
     EmailService,
-    ResendService,
+    SmtpService,
   ],
   exports: [NotificationsService, SmsService, EmailService],
 })
