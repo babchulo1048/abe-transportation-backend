@@ -97,6 +97,7 @@ export class BookingsService {
           `${createBookingDto.pickupDate}T${createBookingDto.pickupTime}`,
         ),
         serviceType: createBookingDto.serviceType,
+        vehicleType: createBookingDto.vehicleType || 'SEDAN', // Save vehicle type
         bookingStatus: 'PENDING_REVIEW',
         baseFare: pricingBreakdown.baseFare,
         bookingAdminFee: pricingBreakdown.bookingAdminFee,
