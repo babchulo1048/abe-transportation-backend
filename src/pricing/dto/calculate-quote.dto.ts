@@ -78,4 +78,8 @@ export class CalculateQuoteDto {
   @Min(1)
   @Max(24)
   hours?: number;
+
+  // Multi-stop
+  @IsOptional()
+  stops?: { address: string; stopOrder: number }[];
 }
