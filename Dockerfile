@@ -21,6 +21,9 @@ FROM node:20-alpine AS builder
 
 WORKDIR /app
 
+# --- PUT THE LINE HERE ---
+ENV NODE_OPTIONS="--max-old-space-size=4096"
+
 # Copy dependencies from previous stage
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
