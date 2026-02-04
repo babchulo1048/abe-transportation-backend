@@ -5,6 +5,9 @@ FROM node:20-alpine AS deps
 
 WORKDIR /app
 
+# --- ADD THIS LINE ---
+ENV NODE_OPTIONS="--max-old-space-size=4096"
+
 # Copy package files
 COPY package.json package-lock.json ./
 

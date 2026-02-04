@@ -116,4 +116,36 @@ export class CreateBookingRequestDto {
   @IsOptional()
   @IsString()
   userId?: string; // Optional if logged in
+
+  @IsOptional()
+  @IsIn(['commercial', 'private', 'regional'])
+  airportType?: string;
+
+  @IsOptional()
+  @IsString()
+  fboTerminal?: string;
+
+  @IsOptional()
+  @IsString()
+  airlineCode?: string;
+
+  @IsOptional()
+  @IsString()
+  flightNumber?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  hasGlobalEntry?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  carryOnOnly?: boolean;
+
+  @IsOptional()
+  @IsString()
+  tailNumber?: string;
+
+  @IsOptional()
+  @IsString()
+  pilotContact?: string;
 }

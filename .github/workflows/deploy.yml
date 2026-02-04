@@ -10,6 +10,7 @@ on:
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository_owner }}/luxury-transport-backend
+  NODE_OPTIONS: '--max-old-space-size=4096'
 
 jobs:
   build-and-push:
