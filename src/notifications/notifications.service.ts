@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { SmsService } from './sms/sms.service';
 import { EmailService } from './email/email.service';
+import { GoogleCalendarService } from './calendar/google-calendar.service';
 
 @Injectable()
 export class NotificationsService {
@@ -49,6 +50,7 @@ export class NotificationsService {
   constructor(
     private smsService: SmsService,
     private emailService: EmailService,
+    private readonly calendarService: GoogleCalendarService,
   ) {}
 
   async notifyBookingCreated(booking: any): Promise<void> {
@@ -68,9 +70,7 @@ export class NotificationsService {
         pickupDateTime,
       )
       .then(() => {
-        this.logger.log(
-          `Booking SMS sent for ${booking.confirmationId}`,
-        );
+        this.logger.log(`Booking SMS sent for ${booking.confirmationId}`);
       })
       .catch((error) => {
         this.logger.error(
@@ -104,12 +104,44 @@ export class NotificationsService {
         });
     }
 
+    // NEW: Create Google Calendar Event
+    try {
+      const eventId = await this.calendarService.createBookingEvent({
+        id: booking.id,
+        confirmationId: booking.confirmationId,
+        passengerName: booking.passengerName,
+        passengerPhone: booking.passengerPhone,
+        passengerEmail: booking.passengerEmail,
+        pickupAddress: booking.pickupAddress,
+        dropoffAddress: booking.dropoffAddress,
+        pickupDateTime: booking.pickupDateTime,
+        serviceType: booking.serviceType,
+        vehicleType: booking.vehicleType,
+        passengerCount: booking.passengerCount,
+        specialInstructions: booking.specialInstructions,
+      });
+
+      if (eventId) {
+        this.logger.log(
+          `Calendar event created for booking ${booking.confirmationId}`,
+        );
+
+        // Note: Calendar event ID storage should happen in the bookings service where the booking is created
+      }
+    } catch (error) {
+      this.logger.error('Failed to create calendar event:', error.message);
+    }
+
     this.logger.log(
       `Booking notifications triggered for ${booking.confirmationId}`,
     );
   }
 
-  async notifyDriverAssigned(booking: any): Promise<void> {
+  async notifyDriverAssigned(
+    booking: any,
+    driver: any,
+    vehicle: any,
+  ): Promise<void> {
     const pickupDateTime = this.formatDateTime(booking.pickupDateTime);
     const vehicleInfo = `${booking.vehicle?.make} ${booking.vehicle?.model} (${booking.vehicle?.licensePlate})`;
 
@@ -193,6 +225,32 @@ export class NotificationsService {
         });
     }
 
+    // NEW: Update Google Calendar Event with driver info
+    try {
+      const eventId = await this.calendarService.findEventByBookingId(
+        booking.id,
+      );
+      if (eventId) {
+        await this.calendarService.updateBookingEvent(eventId, {
+          confirmationId: booking.confirmationId,
+          passengerName: booking.passengerName,
+          passengerPhone: booking.passengerPhone,
+          passengerEmail: booking.passengerEmail,
+          pickupAddress: booking.pickupAddress,
+          dropoffAddress: booking.dropoffAddress,
+          pickupDateTime: booking.pickupDateTime,
+          serviceType: booking.serviceType,
+          vehicleType: booking.vehicleType,
+          driverName: driver.name,
+          driverPhone: driver.phone,
+          vehicleInfo: `${vehicle.make} ${vehicle.model} - ${vehicle.licensePlate}`,
+          bookingStatus: 'DRIVER_ASSIGNED',
+        });
+      }
+    } catch (error) {
+      this.logger.error('Failed to update calendar event:', error.message);
+    }
+
     this.logger.log(
       `Driver assignment notifications triggered for ${booking.confirmationId}`,
     );
@@ -217,10 +275,7 @@ export class NotificationsService {
     // Send SMS to driver if assigned (independent)
     if (booking.driver?.user?.phone) {
       this.smsService
-        .sendBookingCancelled(
-          booking.driver.user.phone,
-          booking.confirmationId,
-        )
+        .sendBookingCancelled(booking.driver.user.phone, booking.confirmationId)
         .then(() => {
           this.logger.log(
             `Cancellation SMS sent to driver for ${booking.confirmationId}`,
@@ -238,6 +293,17 @@ export class NotificationsService {
     // if (booking.passengerEmail) {
     //   this.emailService.sendBookingCancellation(...)
     // }
+
+    try {
+      const eventId = await this.calendarService.findEventByBookingId(
+        booking.id,
+      );
+      if (eventId) {
+        await this.calendarService.deleteBookingEvent(eventId);
+      }
+    } catch (error) {
+      this.logger.error('Failed to delete calendar event:', error.message);
+    }
 
     this.logger.log(
       `Cancellation notifications triggered for ${booking.confirmationId}`,

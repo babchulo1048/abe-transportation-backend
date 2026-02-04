@@ -14,6 +14,7 @@ import {
   Max,
   MaxLength,
   IsDateString,
+  IsIn,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
@@ -151,4 +152,32 @@ export class CreateBookingRequestDto {
   @ValidateNested({ each: true })
   @Type(() => BookingStopDto)
   stops?: BookingStopDto[];
+
+  @IsOptional()
+  @IsIn(['commercial', 'private', 'regional'])
+  airportType?: string;
+
+  @IsOptional()
+  @IsString()
+  fboTerminal?: string;
+
+  @IsOptional()
+  @IsString()
+  airlineCode?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  hasGlobalEntry?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  carryOnOnly?: boolean;
+
+  @IsOptional()
+  @IsString()
+  tailNumber?: string;
+
+  @IsOptional()
+  @IsString()
+  pilotContact?: string;
 }

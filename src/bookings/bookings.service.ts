@@ -94,7 +94,7 @@ export class BookingsService {
         pickupAddress: createBookingDto.pickupLocation,
         dropoffAddress: createBookingDto.dropoffLocation,
         pickupDateTime: new Date(
-          `${createBookingDto.pickupDate}T${createBookingDto.pickupTime}`,
+          `${createBookingDto.pickupDate}T${createBookingDto.pickupTime}:00`,
         ),
         serviceType: createBookingDto.serviceType,
         vehicleType: createBookingDto.vehicleType || 'SEDAN', // Save vehicle type
@@ -111,6 +111,20 @@ export class BookingsService {
         boosterSeat: createBookingDto.boosterSeat || 0,
         petTransport: createBookingDto.petTransport || false,
         specialInstructions: createBookingDto.specialInstructions,
+        airportType: createBookingDto.airportType,
+        fboTerminal: createBookingDto.fboTerminal,
+
+        airportCode: createBookingDto.airportCode,
+
+        // Commercial flight fields
+        airlineCode: createBookingDto.airlineCode,
+        flightNumber: createBookingDto.flightNumber,
+        hasGlobalEntry: createBookingDto.hasGlobalEntry || false,
+        carryOnOnly: createBookingDto.carryOnOnly || false,
+
+        // Private aviation fields
+        tailNumber: createBookingDto.tailNumber,
+        pilotContact: createBookingDto.pilotContact,
         ...(createBookingDto.userId ? { userId: createBookingDto.userId } : {}),
         // Multi-stop
         additionalStopFee: pricingBreakdown.additionalStopFee || 0,
@@ -607,14 +621,20 @@ export class BookingsService {
     });
 
     // Send notifications (don't await - fire and forget)
-    this.notificationsService
-      .notifyDriverAssigned(fullBooking)
-      .catch((error) => {
-        this.logger.error(
-          'Failed to send driver assignment notification',
-          error,
-        );
-      });
+    if (fullBooking) {
+      this.notificationsService
+        .notifyDriverAssigned(
+          fullBooking,
+          fullBooking.driver || {},
+          fullBooking.vehicle || {},
+        )
+        .catch((error) => {
+          this.logger.error(
+            'Failed to send driver assignment notification',
+            error,
+          );
+        });
+    }
 
     return updatedBooking;
   }
@@ -872,5 +892,23 @@ export class BookingsService {
     this.logger.log(
       `New booking request received: ${booking.confirmationId} from ${booking.passengerName}`,
     );
+  }
+
+  async updateBookingCalendarEventId(
+    bookingId: string,
+    calendarEventId: string,
+  ) {
+    try {
+      await this.prisma.booking.update({
+        where: { id: bookingId },
+        data: { calendarEventId },
+      });
+      this.logger.log(`Calendar event ID updated for booking ${bookingId}`);
+    } catch (error) {
+      this.logger.error(
+        `Failed to update calendar event ID for booking ${bookingId}:`,
+        error.message,
+      );
+    }
   }
 }
