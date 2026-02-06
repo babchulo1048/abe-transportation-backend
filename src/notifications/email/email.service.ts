@@ -152,4 +152,47 @@ export class EmailService {
   ): Promise<any> {
     return this.smtpService.sendEmail(email, subject, html);
   }
+
+  /**
+   * Send charge account confirmation to customer
+   */
+  async sendChargeAccountConfirmation(
+    email: string,
+    data: {
+      confirmationId: string;
+      amount: number;
+      paymentMethod: string;
+    },
+  ): Promise<any> {
+    const html = EmailTemplates.chargeAccountConfirmation(data);
+
+    return this.smtpService.sendEmail(
+      email,
+      'Booking Confirmed - Account Will Be Charged',
+      html,
+    );
+  }
+
+  /**
+   * Send admin notification about pending charge account payment
+   */
+  async sendAdminChargeAccountNotification(
+    email: string,
+    data: {
+      bookingId: string;
+      accountNumber: string;
+      amount: number;
+      customerName: string;
+      customerEmail?: string;
+      notes?: string;
+    },
+  ): Promise<any> {
+    const html = EmailTemplates.adminChargeAccountNotification(data);
+
+    return this.smtpService.sendEmail(
+      email,
+      `🔔 New Account Charge Pending - ${data.bookingId}`,
+      html,
+    );
+  }
 }

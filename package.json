@@ -33,6 +33,7 @@
     "@nestjs/platform-express": "^11.0.1",
     "@prisma/client": "^5.22.0",
     "@types/multer": "^2.0.0",
+    "axios": "^1.13.4",
     "bcrypt": "^6.0.0",
     "better-auth": "^1.4.10",
     "class-transformer": "^0.5.1",

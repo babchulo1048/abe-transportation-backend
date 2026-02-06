@@ -10,6 +10,7 @@ import {
   UseInterceptors,
   UploadedFile,
   Req,
+  Query,
 } from '@nestjs/common';
 import { VehiclesService } from './vehicles.service';
 import { CreateVehicleDto } from './dto/create-vehicle.dto';
@@ -48,6 +49,18 @@ export class VehiclesController {
   @Public()
   findAvailable(@Req() req: Request) {
     return this.vehiclesService.findAvailable(req);
+  }
+
+  @Get('filtered')
+  @Public()
+  async findFiltered(
+    @Query('passengers') passengers?: string,
+    @Query('luggage') luggage?: string,
+    @Req() req?: Request,
+  ) {
+    const passengerCount = passengers ? parseInt(passengers, 10) : undefined;
+    const luggageCount = luggage ? parseInt(luggage, 10) : undefined;
+    return this.vehiclesService.findFiltered(passengerCount, luggageCount, req);
   }
 
   @Get(':id')

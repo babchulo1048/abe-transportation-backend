@@ -339,6 +339,17 @@ model Payment {
   paidAt          DateTime?
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
+  // Payment method identifier
+  paymentMethod   String        @default("SQUARE")  // Values: "SQUARE", "PAYPAL", "CHARGE_ACCOUNT"
+   // PayPal fields (NEW)
+  paypalOrderId   String?       @unique  // The PayPal Order ID
+  paypalPayerId   String?                // The Payer ID from approval
+  paypalCaptureId String?       @unique  // The Capture transaction ID
+  paypalVaultToken String?               // Token for future payments (vaulting)
+  
+  // VIP/Corporate account fields (NEW)
+  accountNumber   String?                // For "Charge My Account" method
+  accountNotes    String?                // Admin notes for manual processing
 
   booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 

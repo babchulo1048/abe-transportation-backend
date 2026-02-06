@@ -118,9 +118,47 @@ export const SPECIAL_EVENTS_PREMIUM = 0.2; // 20% premium
 // ===========================================
 // AIRPORT CODES
 // ===========================================
-export const PAE_AIRPORTS = ['PAE']; // Paine Field uses premium rates
-export const STANDARD_AIRPORTS = ['SEA', 'BFI']; // Standard rates
+// Commercial airports - standard rates
+export const STANDARD_AIRPORTS = ['SEA'];
 
+// PAE (Paine Field) premium airports - slightly higher base rates
+export const PAE_AIRPORTS = ['PAE', 'PAE-PRIVATE'];
+
+// All private/FBO airports that use FBO premium rates (same as PAE premium)
+// Client requirement: "apply the Premium FBO Pricing" for all private aviation
+export const FBO_PREMIUM_AIRPORTS = [
+  // Major Private Hubs
+  'BFI',
+  'SEA-PRIVATE',
+  'PAE-PRIVATE',
+  'RNT',
+  // North Region
+  'BLI',
+  'AWO',
+  'WN53',
+  'BVS',
+  '13W',
+  '38W',
+  // Eastside & Sammamish Corridor
+  'S43',
+  'W16',
+  'S50',
+  '8S2',
+  // South Region
+  'OLM',
+  'TIW',
+  'KPLU',
+  'GRF',
+  'S36',
+  // West & Seaplane Terminals
+  'LAKE-UNION',
+  'LAKE-WASH',
+  'PWT',
+  'SHN',
+];
+
+// Combined: all airports that get premium rates
+export const ALL_PREMIUM_AIRPORTS = [...PAE_AIRPORTS, ...FBO_PREMIUM_AIRPORTS];
 // ===========================================
 // MULTI-STOP PRICING
 // ===========================================

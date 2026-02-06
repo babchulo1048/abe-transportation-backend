@@ -20,6 +20,15 @@ import {
 } from '@prisma/client';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PaymentsService } from '../payments/payments.service';
+import {
+  VEHICLE_PASSENGER_CAPACITY,
+  VEHICLE_LUGGAGE_CAPACITY,
+  MAX_LUGGAGE_LIMIT,
+  MAX_PASSENGER_LIMIT,
+  CAPACITY_ERROR_MESSAGES,
+  validateCapacity,
+  getVehicleDisplayName,
+} from '../common/constants/vehicle-capacity.constants';
 
 @Injectable()
 export class BookingsService {
@@ -71,6 +80,12 @@ export class BookingsService {
         'Child seats and pet transport require SUV or Van vehicle type',
       );
     }
+
+    this.validateVehicleCapacity(
+      createBookingDto.vehicleType || 'SEDAN',
+      createBookingDto.passengerCount,
+      createBookingDto.luggageCount,
+    );
 
     // Validate hourly bookings are within 20-mile radius
     if (createBookingDto.serviceType === 'AS_DIRECTED_HOURLY') {
@@ -378,6 +393,21 @@ export class BookingsService {
       updateBookingDto.petTransport !== undefined ||
       updateBookingDto.hours !== undefined ||
       updateBookingDto.stops !== undefined;
+
+    if (
+      updateBookingDto.passengerCount !== undefined ||
+      updateBookingDto.luggageCount !== undefined ||
+      updateBookingDto.vehicleType !== undefined
+    ) {
+      const vehicleType =
+        updateBookingDto.vehicleType ?? booking.vehicleType ?? 'SEDAN';
+      const passengerCount =
+        updateBookingDto.passengerCount ?? booking.passengerCount ?? undefined;
+      const luggageCount =
+        updateBookingDto.luggageCount ?? booking.luggageCount ?? undefined;
+
+      this.validateVehicleCapacity(vehicleType, passengerCount, luggageCount);
+    }
 
     if (shouldRecalculatePricing) {
       // Use updated values or fall back to existing booking values (convert Decimal to number)
@@ -730,6 +760,42 @@ export class BookingsService {
       where: { userId },
     });
     return driver?.id || null;
+  }
+
+  private validateVehicleCapacity(
+    vehicleType: string,
+    passengerCount?: number,
+    luggageCount?: number,
+  ): void {
+    // 1. Hard stop for 20+ luggage - EXACT message from client
+    if (luggageCount && luggageCount > MAX_LUGGAGE_LIMIT) {
+      throw new BadRequestException(CAPACITY_ERROR_MESSAGES.LUGGAGE_HARD_STOP);
+    }
+
+    // 2. Hard stop for 14+ passengers
+    if (passengerCount && passengerCount > MAX_PASSENGER_LIMIT) {
+      throw new BadRequestException(
+        `Maximum ${MAX_PASSENGER_LIMIT} passengers allowed. Your request exceeds our fleet's maximum capacity.`,
+      );
+    }
+
+    // 3. Validate against vehicle-specific limits
+    const validation = validateCapacity(
+      vehicleType,
+      passengerCount,
+      luggageCount,
+    );
+
+    if (!validation.isValid) {
+      throw new BadRequestException(validation.errors[0]);
+    }
+
+    // Log warning if vehicle is borderline
+    if (validation.warnings.length > 0) {
+      this.logger.warn(
+        `Capacity warning for ${vehicleType}: ${validation.warnings.join(', ')}`,
+      );
+    }
   }
 
   async sendQuoteToCustomer(

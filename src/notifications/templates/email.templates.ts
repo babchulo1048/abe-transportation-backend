@@ -219,4 +219,131 @@ export class EmailTemplates {
       </html>
     `;
   }
+
+  /**
+   * Customer confirmation for charge account booking
+   */
+  static chargeAccountConfirmation(data: {
+    confirmationId: string;
+    amount: number;
+    paymentMethod: string;
+  }): string {
+    return `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <title>Booking Confirmed</title>
+      <link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    </head>
+    <body style="font-family: 'Urbanist', 'Segoe UI', Arial, sans-serif; line-height: 1.6; color: #0C0C0C; max-width: 600px; margin: 0 auto; padding: 20px;">
+      <div style="background: linear-gradient(135deg, #03045E 0%, #00B4D8 100%); padding: 30px; text-align: center; border-radius: 10px 10px 0 0;">
+        <h1 style="color: #90E0EF; margin: 0; font-size: 28px;">✅ Booking Confirmed</h1>
+      </div>
+
+      <div style="background: #f8f9fa; padding: 30px; border-radius: 0 0 10px 10px;">
+        <p style="font-size: 18px;">Your booking has been confirmed!</p>
+
+        <div style="background: white; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #00B4D8;">
+          <h3 style="margin-top: 0; color: #03045E;">Confirmation Details</h3>
+          <p><strong>Confirmation Number:</strong> ${data.confirmationId}</p>
+          <p><strong>Payment Method:</strong> ${data.paymentMethod}</p>
+          <p><strong>Amount:</strong> $${data.amount.toFixed(2)}</p>
+        </div>
+
+        <div style="background: #d1ecf1; border: 1px solid #bee5eb; padding: 20px; border-radius: 8px; margin: 20px 0;">
+          <p style="margin: 0; color: #0c5460;">
+            <strong>💼 Account Charge</strong><br>
+            Your account will be charged after your trip is completed. An invoice will be sent to your email address.
+          </p>
+        </div>
+
+        <p>We look forward to serving you!</p>
+
+        <div style="text-align: center; margin: 30px 0;">
+          <a href="https://abe1.com/our-story" style="display: inline-block; background: #03045E; color: #FFFFFF; padding: 15px 40px; text-decoration: none; border-radius: 8px; font-weight: bold;">
+            View Our Story
+          </a>
+        </div>
+      </div>
+
+      <div style="text-align: center; padding: 20px; color: #666; font-size: 12px;">
+        <p>© 2026 ABE Town Car Service. All rights reserved.</p>
+        <p>Web: <a href="https://abetowncar.com" style="color: #00B4D8;">Abetowncar.com</a> | Phone: <a href="tel:+12068614466" style="color: #00B4D8;">(206) 861-4466</a></p>
+      </div>
+    </body>
+    </html>
+  `;
+  }
+
+  /**
+   * Admin notification for new charge account payment
+   */
+  static adminChargeAccountNotification(data: {
+    bookingId: string;
+    accountNumber: string;
+    amount: number;
+    customerName: string;
+    customerEmail?: string;
+    notes?: string;
+  }): string {
+    return `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <title>New Account Charge Pending</title>
+    </head>
+    <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+      <div style="background: #f59e0b; padding: 20px; text-align: center; border-radius: 10px 10px 0 0;">
+        <h1 style="color: #FFFFFF; margin: 0;">🔔 New Account Charge Pending</h1>
+      </div>
+
+      <div style="background: #f8f9fa; padding: 30px; border-radius: 0 0 10px 10px;">
+        <p><strong>A new "Charge My Account" payment requires processing.</strong></p>
+
+        <div style="background: white; padding: 20px; border-radius: 8px; margin: 20px 0; border: 2px solid #f59e0b;">
+          <h3 style="margin-top: 0; color: #f59e0b;">Payment Details</h3>
+          <p><strong>Booking ID:</strong> ${data.bookingId}</p>
+          <p><strong>Account Number:</strong> ${data.accountNumber}</p>
+          <p><strong>Amount:</strong> $${data.amount.toFixed(2)}</p>
+        </div>
+
+        <div style="background: white; padding: 20px; border-radius: 8px; margin: 20px 0;">
+          <h3 style="margin-top: 0;">Customer Information</h3>
+          <p><strong>Name:</strong> ${data.customerName}</p>
+          ${data.customerEmail ? `<p><strong>Email:</strong> ${data.customerEmail}</p>` : ''}
+        </div>
+
+        ${
+          data.notes
+            ? `
+        <div style="background: #fff3cd; padding: 20px; border-radius: 8px; margin: 20px 0;">
+          <h3 style="margin-top: 0;">Notes/PO Number</h3>
+          <p>${data.notes}</p>
+        </div>
+        `
+            : ''
+        }
+
+        <div style="text-align: center; margin: 30px 0;">
+          <a href="${process.env.DASHBOARD_URL || 'http://localhost:3001'}/dashboard/payments" 
+             style="display: inline-block; background: #f59e0b; color: #FFFFFF; padding: 15px 40px; text-decoration: none; border-radius: 8px; font-weight: bold;">
+            View in Dashboard →
+          </a>
+        </div>
+
+        <p style="color: #666; font-size: 14px;">
+          <strong>Action Required:</strong> Please process this account charge through your billing system and mark the payment as complete in the dashboard.
+        </p>
+      </div>
+
+      <div style="text-align: center; padding: 20px; color: #666; font-size: 12px;">
+        <p>© 2026 ABE Town Car Service - Admin Notification</p>
+      </div>
+    </body>
+    </html>
+  `;
+  }
 }
