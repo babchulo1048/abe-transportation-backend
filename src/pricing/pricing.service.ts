@@ -22,6 +22,8 @@ import {
   CRUISE_FLAT_RATES,
   SPECIAL_EVENTS_PREMIUM,
   PAE_AIRPORTS,
+  FBO_PREMIUM_AIRPORTS,
+  ALL_PREMIUM_AIRPORTS,
   HOURLY_MAX_RADIUS_MILES,
   ADDITIONAL_STOP_FEE,
 } from './constants/pricing.constants';
@@ -388,22 +390,37 @@ export class PricingService {
     pickupAddress?: string,
     dropoffAddress?: string,
   ): boolean {
-    // Check explicit airport code first
-    if (airportCode && PAE_AIRPORTS.includes(airportCode.toUpperCase())) {
+    // Check explicit airport code against ALL premium airports
+    if (
+      airportCode &&
+      ALL_PREMIUM_AIRPORTS.includes(airportCode.toUpperCase())
+    ) {
       return true;
     }
 
     // Auto-detect from addresses
-    const paeKeywords = [
+    const premiumKeywords = [
       'paine field',
       'pae',
       'everett airport',
       'snohomish county airport',
+      'boeing field',
+      'bfi',
+      'renton municipal',
+      'harvey field',
+      'tacoma narrows',
+      'olympia regional',
+      'bellingham',
+      'arlington municipal',
+      'lake union seaplane',
+      'lake washington seaplane',
+      'kenmore air',
+      'bremerton national',
     ];
     const addresses =
       `${pickupAddress || ''} ${dropoffAddress || ''}`.toLowerCase();
 
-    return paeKeywords.some((keyword) => addresses.includes(keyword));
+    return premiumKeywords.some((keyword) => addresses.includes(keyword));
   }
 
   /**

@@ -105,4 +105,25 @@ export class SmsService {
   async sendCustomMessage(phoneNumber: string, message: string): Promise<any> {
     return this.twilioService.sendSMS(phoneNumber, message);
   }
+
+  /**
+   * Send charge account confirmation SMS
+   */
+  async sendChargeAccountConfirmation(
+    phoneNumber: string,
+    confirmationId: string,
+    amount: number,
+  ): Promise<any> {
+    try {
+      const message = `ABE Town Car: Booking ${confirmationId} confirmed! Your account will be charged $${amount.toFixed(2)} after your trip. Thank you!`;
+
+      return await this.twilioService.sendSMS(phoneNumber, message);
+    } catch (error) {
+      this.logger.error(
+        `Failed to send charge account SMS to ${phoneNumber}`,
+        error,
+      );
+      throw error;
+    }
+  }
 }

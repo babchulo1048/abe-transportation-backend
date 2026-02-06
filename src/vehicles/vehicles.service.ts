@@ -6,6 +6,13 @@ import { VehicleStatus } from '@prisma/client';
 import type { Request } from 'express';
 import { unlink } from 'fs/promises';
 import { join } from 'path';
+import {
+  VEHICLE_PASSENGER_CAPACITY,
+  VEHICLE_LUGGAGE_CAPACITY,
+  MAX_LUGGAGE_LIMIT,
+  CAPACITY_ERROR_MESSAGES,
+  getAvailableVehiclesForCapacity,
+} from '../common/constants/vehicle-capacity.constants';
 
 @Injectable()
 export class VehiclesService {
@@ -82,6 +89,86 @@ export class VehiclesService {
     }
 
     return this.addImageUrlToVehicle(vehicle, req);
+  }
+
+  async findFiltered(
+    passengerCount?: number,
+    luggageCount?: number,
+    req?: Request,
+  ) {
+    // Hard stop for 20+ luggage
+    if (luggageCount && luggageCount > MAX_LUGGAGE_LIMIT) {
+      return {
+        error: true,
+        message: CAPACITY_ERROR_MESSAGES.LUGGAGE_HARD_STOP,
+        vehicles: [],
+        availableTypes: [],
+      };
+    }
+
+    // Get vehicle types that can accommodate the counts
+    const availableTypes = getAvailableVehiclesForCapacity(
+      passengerCount,
+      luggageCount,
+    );
+
+    // If no vehicles can accommodate, return empty with message
+    if (availableTypes.length === 0) {
+      return {
+        error: true,
+        message:
+          'No vehicles available for the requested passenger and luggage count.',
+        vehicles: [],
+        availableTypes: [],
+      };
+    }
+
+    // Get active vehicles (in a real system, you might also filter by vehicle type in DB)
+    const vehicles = await this.prisma.vehicle.findMany({
+      where: {
+        status: 'ACTIVE',
+      },
+      orderBy: { capacity: 'asc' },
+    });
+
+    // Add capacity info to each vehicle
+    const vehiclesWithCapacity = vehicles.map((vehicle) => {
+      const vehicleType = this.inferVehicleType(vehicle.capacity);
+      const isAvailable = availableTypes.includes(vehicleType);
+
+      return {
+        ...vehicle,
+        imageUrl: req ? this.buildImageUrl(vehicle.imageFilename, req) : null,
+        vehicleType,
+        maxPassengers:
+          VEHICLE_PASSENGER_CAPACITY[vehicleType] || vehicle.capacity,
+        maxLuggage: VEHICLE_LUGGAGE_CAPACITY[vehicleType] || 3,
+        isAvailable,
+        capacityDisplay: `${VEHICLE_PASSENGER_CAPACITY[vehicleType] || vehicle.capacity} Passengers | ${VEHICLE_LUGGAGE_CAPACITY[vehicleType] || 3} Bags`,
+      };
+    });
+
+    return {
+      error: false,
+      vehicles: vehiclesWithCapacity,
+      availableTypes,
+      capacityLimits: {
+        SEDAN: { passengers: 3, luggage: 3 },
+        SUV: { passengers: 6, luggage: 7 },
+        VAN_10: { passengers: 10, luggage: 10 },
+        VAN_14: { passengers: 14, luggage: 20 },
+      },
+    };
+  }
+
+  /**
+   * Infer vehicle type from capacity
+   */
+  private inferVehicleType(capacity: number): string {
+    if (capacity <= 3) return 'SEDAN';
+    if (capacity <= 6) return 'SUV';
+    if (capacity <= 10) return 'VAN_10';
+    return 'VAN_14';
   }
 
   async update(

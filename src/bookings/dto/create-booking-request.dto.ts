@@ -88,13 +88,13 @@ export class CreateBookingRequestDto {
   @IsOptional()
   @IsInt()
   @Min(1)
-  @Max(12)
+  @Max(14) // Max 14 passengers (Van XL capacity)
   passengerCount?: number;
 
   @IsOptional()
   @IsInt()
   @Min(0)
-  @Max(10)
+  @Max(20) // Max 20 luggage (Van XL capacity) - hard stop in service
   luggageCount?: number;
 
   // Premium upgrades

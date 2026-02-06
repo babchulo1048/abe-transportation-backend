@@ -53,6 +53,35 @@ export class NotificationsService {
     private readonly calendarService: GoogleCalendarService,
   ) {}
 
+  /**
+   * Send booking receipt (public wrapper)
+   */
+  async sendBookingReceipt(
+    email: string,
+    receiptData: {
+      passengerName: string;
+      confirmationId: string;
+      completedDate: string;
+      pickupAddress: string;
+      dropoffAddress: string;
+      distance: number;
+      duration: string;
+      baseFare: number;
+      perMileRate: number;
+      distanceCharge: number;
+      totalFare: number;
+      paymentMethod: string;
+    },
+  ): Promise<void> {
+    try {
+      await this.emailService.sendBookingReceipt(email, receiptData);
+      this.logger.log(`Booking receipt sent to ${email}`);
+    } catch (error) {
+      this.logger.error('Failed to send booking receipt', error);
+      throw error;
+    }
+  }
+
   async notifyBookingCreated(booking: any): Promise<void> {
     // pickupDateTime might already be formatted as a string from bookings.service.ts
     const pickupDateTime =
@@ -349,6 +378,91 @@ export class NotificationsService {
         error.message,
       );
       throw error;
+    }
+  }
+
+  /**
+   * Send payment confirmation for "Charge My Account" bookings
+   */
+  async sendPaymentConfirmation(
+    email: string | null,
+    phone: string | null,
+    details: {
+      confirmationId: string;
+      amount: number;
+      paymentMethod: string;
+    },
+  ): Promise<void> {
+    try {
+      // Send Email
+      if (email) {
+        await this.emailService.sendChargeAccountConfirmation(email, {
+          confirmationId: details.confirmationId,
+          amount: details.amount,
+          paymentMethod: details.paymentMethod,
+        });
+
+        this.logger.log(
+          `Charge account confirmation email sent to ${email} for ${details.confirmationId}`,
+        );
+      }
+
+      // Send SMS
+      if (phone) {
+        await this.smsService.sendChargeAccountConfirmation(
+          phone,
+          details.confirmationId,
+          details.amount,
+        );
+
+        this.logger.log(
+          `Charge account confirmation SMS sent to ${phone} for ${details.confirmationId}`,
+        );
+      }
+    } catch (error) {
+      this.logger.error('Failed to send payment confirmation', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Notify admin about new "Charge My Account" payment pending
+   */
+  async notifyAdminChargeAccount(details: {
+    bookingId: string;
+    accountNumber: string;
+    amount: number;
+    customerName: string;
+    customerEmail?: string;
+    notes?: string;
+  }): Promise<void> {
+    try {
+      // Get admin emails from environment or use default
+      const adminEmails = process.env.ADMIN_NOTIFICATION_EMAILS?.split(',') || [
+        'admin@abetowncar.com',
+      ];
+
+      // Send email to all admins
+      for (const adminEmail of adminEmails) {
+        await this.emailService.sendAdminChargeAccountNotification(
+          adminEmail.trim(),
+          {
+            bookingId: details.bookingId,
+            accountNumber: details.accountNumber,
+            amount: details.amount,
+            customerName: details.customerName,
+            customerEmail: details.customerEmail,
+            notes: details.notes,
+          },
+        );
+      }
+
+      this.logger.log(
+        `Admin notification sent for charge account booking ${details.bookingId}`,
+      );
+    } catch (error) {
+      this.logger.error('Failed to notify admin about charge account', error);
+      // Don't throw - admin notification failure shouldn't block customer flow
     }
   }
 }

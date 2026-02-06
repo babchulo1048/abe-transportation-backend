@@ -85,13 +85,15 @@ export class UpdateBookingDto {
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
-  @Min(0)
+  @Min(1)
+  @Max(14) // Max 14 passengers (Van XL capacity)
   passengerCount?: number;
 
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
   @Min(0)
+  @Max(20) // Max 20 luggage (Van XL capacity) - hard stop in service
   luggageCount?: number;
 
   @IsOptional()

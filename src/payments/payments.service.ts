@@ -10,6 +10,9 @@ import { CreatePaymentDto } from './dto/create-payment.dto';
 import { PaymentStatus } from '@prisma/client';
 import { ConfigService } from '@nestjs/config';
 import { NotificationsService } from '../notifications/notifications.service';
+import { PaypalService } from './paypal.service'; // NEW
+import { CapturePaypalOrderDto } from './dto/capture-paypal-order.dto'; // NEW
+import { ChargeAccountDto } from './dto/charge-account.dto'; // NEW
 
 @Injectable()
 export class PaymentsService {
@@ -18,6 +21,7 @@ export class PaymentsService {
   constructor(
     private prisma: PrismaService,
     private squareService: SquareService,
+    private paypalService: PaypalService,
     private configService: ConfigService,
     private notificationsService: NotificationsService,
   ) {}
@@ -28,6 +32,332 @@ export class PaymentsService {
 
   getSquareLocationId(): string {
     return this.configService.get<string>('SQUARE_LOCATION_ID') || '';
+  }
+
+  // NEW: Get payment configuration for frontend
+  async getPaymentConfig() {
+    return {
+      square: {
+        applicationId: this.getSquareApplicationId(),
+        locationId: this.getSquareLocationId(),
+        enabled: this.squareService ? true : false,
+      },
+      paypal: {
+        enabled: this.paypalService.isConfigured(),
+      },
+      chargeAccount: {
+        enabled: true, // Always available for VIP clients
+      },
+    };
+  }
+
+  /**
+   * Get all pending charge account payments
+   */
+  async getPendingChargeAccounts() {
+    try {
+      const pendingPayments = await this.prisma.payment.findMany({
+        where: {
+          paymentMethod: 'CHARGE_ACCOUNT',
+          status: 'UNPAID',
+        },
+        include: {
+          booking: {
+            select: {
+              confirmationId: true,
+              passengerName: true,
+              passengerEmail: true,
+              passengerPhone: true,
+              pickupAddress: true,
+              dropoffAddress: true,
+              pickupDateTime: true,
+              bookingStatus: true,
+            },
+          },
+        },
+        orderBy: {
+          createdAt: 'desc',
+        },
+      });
+
+      return {
+        count: pendingPayments.length,
+        totalAmount: pendingPayments.reduce((sum, p) => sum + p.amount, 0),
+        payments: pendingPayments,
+      };
+    } catch (error) {
+      this.logger.error('Failed to get pending charge accounts', error);
+      throw new Error('Failed to fetch pending charge account payments');
+    }
+  }
+
+  /**
+   * Mark a charge account payment as paid
+   */
+  async markChargeAccountPaid(paymentId: string, adminNotes?: string) {
+    try {
+      const payment = await this.prisma.payment.findUnique({
+        where: { id: paymentId },
+        include: {
+          booking: true,
+        },
+      });
+
+      if (!payment) {
+        throw new Error('Payment not found');
+      }
+
+      if (payment.paymentMethod !== 'CHARGE_ACCOUNT') {
+        throw new Error('Payment is not a charge account payment');
+      }
+
+      if (payment.status === 'PAID') {
+        throw new Error('Payment is already marked as paid');
+      }
+
+      // Update payment
+      const updatedPayment = await this.prisma.payment.update({
+        where: { id: paymentId },
+        data: {
+          status: 'PAID',
+          paidAt: new Date(),
+          accountNotes: adminNotes
+            ? `${payment.accountNotes || ''}\n\nAdmin: ${adminNotes}`.trim()
+            : payment.accountNotes,
+        },
+        include: {
+          booking: true,
+        },
+      });
+
+      this.logger.log(`Payment ${paymentId} marked as paid`);
+
+      // Send receipt to customer
+      try {
+        if (payment.booking.passengerEmail) {
+          // 👈 Add null check
+          await this.notificationsService.sendBookingReceipt(
+            payment.booking.passengerEmail,
+            {
+              passengerName: payment.booking.passengerName || 'Customer',
+              confirmationId: payment.booking.confirmationId,
+              completedDate: new Date().toISOString(),
+              pickupAddress: payment.booking.pickupAddress || '',
+              dropoffAddress: payment.booking.dropoffAddress || '',
+              distance: 0,
+              duration: 'N/A',
+              baseFare: payment.amount,
+              perMileRate: 0,
+              distanceCharge: 0,
+              totalFare: payment.amount,
+              paymentMethod: 'Account Charge',
+            },
+          );
+        } else {
+          this.logger.warn(
+            `No email address for booking ${payment.booking.confirmationId}`,
+          );
+        }
+      } catch (error) {
+        this.logger.error('Failed to send receipt', error);
+      }
+
+      return updatedPayment;
+    } catch (error) {
+      this.logger.error('Failed to mark payment as paid', error);
+      throw error;
+    }
+  }
+
+  // NEW: Create PayPal order
+  async createPaypalOrder(paymentId: string) {
+    // Find payment
+    const payment = await this.prisma.payment.findUnique({
+      where: { id: paymentId },
+      include: { booking: true },
+    });
+
+    if (!payment) {
+      throw new NotFoundException('Payment not found');
+    }
+
+    if (payment.status === PaymentStatus.PAID) {
+      throw new BadRequestException('Payment already completed');
+    }
+
+    const websiteUrl =
+      this.configService.get<string>('WEBSITE_URL') || 'http://localhost:3000';
+
+    // Create order with PayPal
+    const { orderId, approvalUrl } = await this.paypalService.createOrder(
+      payment.amount,
+      payment.currency,
+      `${websiteUrl}/paypal/return`, // Return URL after approval
+      `${websiteUrl}/pay/${paymentId}`, // Cancel URL
+    );
+
+    // Update payment record with PayPal order ID
+    await this.prisma.payment.update({
+      where: { id: paymentId },
+      data: {
+        paypalOrderId: orderId,
+        paymentMethod: 'PAYPAL',
+      },
+    });
+
+    this.logger.log(
+      `PayPal order created for payment ${paymentId}: ${orderId}`,
+    );
+
+    return {
+      orderId,
+      approvalUrl,
+      message: 'PayPal order created successfully',
+    };
+  }
+
+  // NEW: Capture PayPal payment
+  async capturePaypalPayment(dto: CapturePaypalOrderDto) {
+    // Find payment by PayPal order ID
+    const payment = await this.prisma.payment.findFirst({
+      where: { paypalOrderId: dto.orderId },
+      include: { booking: true },
+    });
+
+    if (!payment) {
+      throw new NotFoundException('Payment not found for this PayPal order');
+    }
+
+    if (payment.status === PaymentStatus.PAID) {
+      throw new BadRequestException('Payment already completed');
+    }
+
+    // Capture the payment
+    const captureResult = await this.paypalService.captureOrder(dto.orderId);
+
+    // Update payment record
+    const updatedPayment = await this.prisma.payment.update({
+      where: { id: payment.id },
+      data: {
+        status: PaymentStatus.PAID,
+        paypalCaptureId: captureResult.captureId,
+        paypalPayerId: captureResult.payerId,
+        paypalVaultToken: captureResult.vaultToken,
+        paymentMethod: 'PAYPAL',
+        paidAt: new Date(),
+      },
+      include: {
+        booking: true,
+      },
+    });
+
+    // Update booking status
+    await this.prisma.booking.update({
+      where: { id: payment.bookingId },
+      data: { bookingStatus: 'CONFIRMED' },
+    });
+
+    // Send confirmation notification
+    // TODO: Uncomment when notification service has sendPaymentConfirmation
+    // method;
+
+    try {
+      await this.notificationsService.sendPaymentConfirmation(
+        updatedPayment.booking.passengerEmail,
+        updatedPayment.booking.passengerPhone,
+        {
+          confirmationId: updatedPayment.booking.confirmationId,
+          amount: updatedPayment.amount,
+          paymentMethod: 'PayPal',
+        },
+      );
+    } catch (error) {
+      this.logger.error(
+        `Failed to send payment confirmation: ${error.message}`,
+      );
+      // Don't fail the payment if notification fails
+    }
+
+    this.logger.log(`PayPal payment captured for payment ${payment.id}`);
+
+    return {
+      ...updatedPayment,
+      message: 'Payment processed successfully',
+      successRedirectUrl:
+        this.configService.get<string>('SUCCESS_REDIRECT_URL') ||
+        'https://abe1.com/our-story',
+    };
+  }
+
+  // NEW: Process "Charge My Account" for VIP clients
+  async processChargeAccount(paymentId: string, dto: ChargeAccountDto) {
+    // Find payment
+    const payment = await this.prisma.payment.findUnique({
+      where: { id: paymentId },
+      include: { booking: true },
+    });
+
+    if (!payment) {
+      throw new NotFoundException('Payment not found');
+    }
+
+    if (payment.status === PaymentStatus.PAID) {
+      throw new BadRequestException('Payment already completed');
+    }
+
+    // Update payment record - status remains UNPAID for manual processing
+    const updatedPayment = await this.prisma.payment.update({
+      where: { id: paymentId },
+      data: {
+        paymentMethod: 'CHARGE_ACCOUNT',
+        accountNumber: dto.accountNumber,
+        accountNotes: dto.notes,
+        status: PaymentStatus.UNPAID, // Admin will mark as PAID after manual charge
+      },
+      include: {
+        booking: true,
+      },
+    });
+
+    // Update booking status to confirmed (VIP trust)
+    await this.prisma.booking.update({
+      where: { id: payment.bookingId },
+      data: { bookingStatus: 'CONFIRMED' },
+    });
+
+    // Send confirmation to customer
+    try {
+      await this.notificationsService.sendPaymentConfirmation(
+        updatedPayment.booking.passengerEmail,
+        updatedPayment.booking.passengerPhone,
+        {
+          confirmationId: updatedPayment.booking.confirmationId,
+          amount: updatedPayment.amount,
+          paymentMethod: 'Account Charge (VIP)',
+        },
+      );
+    } catch (error) {
+      this.logger.error(`Failed to send confirmation: ${error.message}`);
+    }
+
+    // Notify admin about manual charge required
+    try {
+      await this.notificationsService.notifyAdminChargeAccount({
+        bookingId: updatedPayment.booking.confirmationId,
+        accountNumber: dto.accountNumber,
+        amount: updatedPayment.amount,
+        customerName: updatedPayment.booking.passengerName,
+      });
+    } catch (error) {
+      this.logger.error(`Failed to notify admin: ${error.message}`);
+    }
+
+    this.logger.log(`Charge account processed for payment ${payment.id}`);
+
+    return {
+      ...updatedPayment,
+      message: 'Booking confirmed. Your account will be charged.',
+    };
   }
 
   async createPayment(dto: CreatePaymentDto) {
