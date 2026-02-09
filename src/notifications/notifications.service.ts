@@ -90,6 +90,14 @@ export class NotificationsService {
         ? booking.pickupDateTime // Already formatted
         : this.formatDateTime(booking.pickupDateTime);
 
+    // Format returnDateTime for Event Split bookings
+    const returnDateTime = booking.returnDateTime
+      ? typeof booking.returnDateTime === 'string' &&
+        booking.returnDateTime.includes(',')
+        ? booking.returnDateTime // Already formatted
+        : this.formatDateTime(booking.returnDateTime)
+      : undefined;
+
     // Send SMS to customer (independent - don't block email)
     this.smsService
       .sendBookingConfirmation(
@@ -97,6 +105,8 @@ export class NotificationsService {
         booking.confirmationId,
         booking.pickupAddress || 'Address TBD',
         pickupDateTime,
+        booking.serviceType,
+        returnDateTime,
       )
       .then(() => {
         this.logger.log(`Booking SMS sent for ${booking.confirmationId}`);
@@ -119,6 +129,8 @@ export class NotificationsService {
           pickupDateTime: pickupDateTime,
           bookingType: booking.serviceType || booking.type || 'Transfer',
           estimatedFare: booking.estimatedTotal || booking.estimatedFare || 0,
+          serviceType: booking.serviceType,
+          returnDateTime: returnDateTime,
         })
         .then(() => {
           this.logger.log(
@@ -463,6 +475,34 @@ export class NotificationsService {
     } catch (error) {
       this.logger.error('Failed to notify admin about charge account', error);
       // Don't throw - admin notification failure shouldn't block customer flow
+    }
+  }
+
+  /**
+   * Send Event Split meeting point reminder (20 min before pickup)
+   * This should be triggered by a cron job or scheduled task
+   */
+  async sendEventSplitMeetingPointReminder(booking: any): Promise<void> {
+    if (booking.serviceType !== 'SPECIAL_EVENT_SPLIT') {
+      return;
+    }
+
+    const meetingPoint = booking.meetingPointAddress || 'TBD';
+    const driverName = booking.driver?.user?.name || 'Your driver';
+    const vehicleInfo = booking.vehicle
+      ? `${booking.vehicle.color} ${booking.vehicle.make} ${booking.vehicle.model} (${booking.vehicle.licensePlate})`
+      : 'your assigned vehicle';
+    const driverPhone = booking.driver?.user?.phone || '(206) 861-4466';
+
+    const message = `A.B.E. Trip ${booking.confirmationId}: Your pickup is in 20 minutes. Meeting Point: ${meetingPoint}. Driver ${driverName} will be in ${vehicleInfo}. Call ${driverPhone} if needed.`;
+
+    try {
+      await this.smsService.sendCustomMessage(booking.passengerPhone, message);
+      this.logger.log(
+        `Event Split reminder sent for ${booking.confirmationId}`,
+      );
+    } catch (error) {
+      this.logger.error(`Failed to send Event Split reminder`, error);
     }
   }
 }

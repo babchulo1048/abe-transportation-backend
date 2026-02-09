@@ -5,16 +5,19 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { DatabaseModule } from '../database/database.module';
 import { PricingModule } from '../pricing/pricing.module';
 import { PaymentsModule } from '../payments/payments.module';
+import { BookingsScheduler } from './bookings.scheduler';
+import { ScheduleModule } from '@nestjs/schedule';
 
 @Module({
   imports: [
+    ScheduleModule.forRoot(),
     NotificationsModule,
     DatabaseModule,
     PricingModule,
     forwardRef(() => PaymentsModule),
   ],
   controllers: [BookingsController],
-  providers: [BookingsService],
+  providers: [BookingsService, BookingsScheduler],
   exports: [BookingsService],
 })
 export class BookingsModule {}

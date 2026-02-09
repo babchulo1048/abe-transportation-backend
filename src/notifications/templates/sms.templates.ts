@@ -3,12 +3,20 @@ export class SmsTemplates {
     confirmationId: string,
     pickupAddress: string,
     pickupDateTime: string,
+    serviceType?: string,
+    returnDateTime?: string,
   ): string {
     // Avoid trigger words that get blocked by carriers: "booking", "confirmed", "STOP"
     // Use same pattern as working driver assignment message
     const shortAddress = pickupAddress.length > 40
       ? pickupAddress.substring(0, 37) + '...'
       : pickupAddress;
+
+    // For Event Split, include both drop-off and pick-up times
+    if (serviceType === 'SPECIAL_EVENT_SPLIT' && returnDateTime) {
+      return `A.B.E. Trip ${confirmationId} received. Drop-off: ${pickupDateTime}, Pick-up: ${returnDateTime}. We will contact you shortly.`;
+    }
+
     return `A.B.E. Trip ${confirmationId} received. Pickup: ${shortAddress}, ${pickupDateTime}. We will contact you shortly.`;
   }
 

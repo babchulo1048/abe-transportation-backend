@@ -19,9 +19,71 @@ export class PricingController {
    * POST /pricing/calculate-quote
    */
   @Public()
+  // @Post('calculate-quote')
+  // calculateQuote(@Body() calculateQuoteDto: CalculateQuoteDto) {
+  //   return this.pricingService.calculateQuote(calculateQuoteDto);
+  // }
   @Post('calculate-quote')
-  calculateQuote(@Body() calculateQuoteDto: CalculateQuoteDto) {
-    return this.pricingService.calculateQuote(calculateQuoteDto);
+  async calculateQuote(@Body() dto: CalculateQuoteDto) {
+    // Handle Event Split service type
+    if (
+      dto.serviceType === 'SPECIAL_EVENT_SPLIT' &&
+      dto.returnDate &&
+      dto.returnTime
+    ) {
+      return this.pricingService.calculateEventSplitQuote({
+        serviceType: dto.serviceType,
+        vehicleType: dto.vehicleType,
+        distance: dto.distance,
+        pickupDate: dto.pickupDate,
+        pickupTime: dto.pickupTime,
+        returnDate: dto.returnDate,
+        returnTime: dto.returnTime,
+        meetAndGreet: dto.meetAndGreet,
+        childSeatRearFacing: dto.childSeatRearFacing,
+        childSeatForwardFacing: dto.childSeatForwardFacing,
+        boosterSeat: dto.boosterSeat,
+      });
+    }
+
+    // If round trip, calculate both legs
+    if (dto.isRoundTrip && dto.returnDate && dto.returnTime) {
+      return await this.pricingService.calculateRoundTripQuote({
+        serviceType: dto.serviceType,
+        vehicleType: dto.vehicleType,
+        distance: dto.distance,
+        pickupDate: dto.pickupDate,
+        pickupTime: dto.pickupTime,
+        airportCode: dto.airportCode,
+        meetAndGreet: dto.meetAndGreet,
+        childSeatRearFacing: dto.childSeatRearFacing,
+        childSeatForwardFacing: dto.childSeatForwardFacing,
+        boosterSeat: dto.boosterSeat,
+        petTransport: dto.petTransport,
+        hours: dto.hours,
+        stops: dto.stops,
+        returnDate: dto.returnDate,
+        returnTime: dto.returnTime,
+      });
+    }
+
+    // Otherwise, regular one-way quote
+    return await this.pricingService.calculateQuote({
+      serviceType: dto.serviceType,
+      vehicleType: dto.vehicleType,
+      distance: dto.distance,
+      pickupDate: dto.pickupDate,
+      pickupTime: dto.pickupTime,
+      airportCode: dto.airportCode,
+      meetAndGreet: dto.meetAndGreet,
+      childSeatRearFacing: dto.childSeatRearFacing,
+      childSeatForwardFacing: dto.childSeatForwardFacing,
+      boosterSeat: dto.boosterSeat,
+      petTransport: dto.petTransport,
+      hours: dto.hours,
+      stops: dto.stops,
+      pickupLocation: dto.pickupLocation,
+    });
   }
 
   /**

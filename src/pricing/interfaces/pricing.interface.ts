@@ -5,6 +5,13 @@ export enum VehicleType {
   VAN_14 = 'VAN_14',
 }
 
+export interface RoundTripPricingBreakdown {
+  outbound: PricingBreakdown;
+  return: PricingBreakdown;
+  combinedTotal: number;
+  isRoundTrip: true;
+}
+
 export interface PricingInput {
   serviceType: string;
   vehicleType: VehicleType | string;
@@ -29,6 +36,11 @@ export interface PricingInput {
 
   // Multi-stop
   stops?: { address: string; stopOrder: number }[];
+
+  // Round Trip
+  isRoundTrip?: boolean;
+  returnDate?: string;
+  returnTime?: string;
 }
 
 export interface PricingBreakdown {
@@ -63,6 +75,15 @@ export interface PricingBreakdown {
   // Multi-stop
   additionalStops?: number;
   additionalStopFee?: number;
+
+  // FBO-specific fields (optional - only for FBO_PREMIUM rate type)
+  overageMiles?: number;
+  overageCost?: number;
+
+  // Dispatch fee fields
+  dispatchFee?: number;
+  distanceFromHQ?: number;
+  isBeyondFreeZone?: boolean;
 }
 
 export interface TierCalculation {
@@ -70,5 +91,9 @@ export interface TierCalculation {
   baseFare: number;
   tier2Charge: number;
   tier3Charge: number;
+  tier4Charge?: number;
+  tier5Charge?: number; // NEW - for 45.1-65 miles range
+  mileageOverage?: number; // ← ADD (for hourly overage)
+  milesOutsideRadius?: number; // ← ADD (for display)
   subtotal: number;
 }

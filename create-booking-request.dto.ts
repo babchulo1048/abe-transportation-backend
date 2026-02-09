@@ -148,4 +148,17 @@ export class CreateBookingRequestDto {
   @IsOptional()
   @IsString()
   pilotContact?: string;
+
+  // Round Trip
+  @IsOptional()
+  @IsBoolean()
+  isRoundTrip?: boolean;
+
+  @IsOptional()
+  @IsDateString()
+  returnDate?: string; // YYYY-MM-DD
+
+  @IsOptional()
+  @IsString()
+  returnTime?: string; // HH:MM
 }

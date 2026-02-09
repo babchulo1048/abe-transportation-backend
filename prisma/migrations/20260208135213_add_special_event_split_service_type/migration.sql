@@ -1,0 +1,2 @@
+-- AlterEnum
+ALTER TYPE "ServiceType" ADD VALUE 'SPECIAL_EVENT_SPLIT';

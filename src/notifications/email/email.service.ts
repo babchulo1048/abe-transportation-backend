@@ -27,6 +27,8 @@ export class EmailService {
       pickupDateTime: string;
       bookingType: string;
       estimatedFare: number;
+      serviceType?: string;
+      returnDateTime?: string;
     },
   ): Promise<any> {
     const html = EmailTemplates.bookingConfirmation(bookingData);

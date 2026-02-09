@@ -2,6 +2,11 @@ import * as Handlebars from 'handlebars';
 import * as fs from 'fs';
 import * as path from 'path';
 
+// Register Handlebars helper for equality check
+Handlebars.registerHelper('eq', function (a, b) {
+  return a === b;
+});
+
 export class EmailTemplates {
   private static compileTemplate(
     templateName: string,
@@ -24,6 +29,8 @@ export class EmailTemplates {
     pickupDateTime: string;
     bookingType: string;
     estimatedFare: number;
+    serviceType?: string;
+    returnDateTime?: string;
   }): string {
     const template = this.compileTemplate('booking-confirmation');
     return template(data);

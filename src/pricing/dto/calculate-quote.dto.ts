@@ -15,6 +15,7 @@ export enum ServiceType {
   CRUISE_LEISURE = 'CRUISE_LEISURE',
   SPECIAL_EVENTS = 'SPECIAL_EVENTS',
   AS_DIRECTED_HOURLY = 'AS_DIRECTED_HOURLY',
+  SPECIAL_EVENT_SPLIT = 'SPECIAL_EVENT_SPLIT',
 }
 
 export enum VehicleType {
@@ -82,4 +83,26 @@ export class CalculateQuoteDto {
   // Multi-stop
   @IsOptional()
   stops?: { address: string; stopOrder: number }[];
+
+  // Round Trip
+  @IsOptional()
+  @IsBoolean()
+  isRoundTrip?: boolean;
+
+  @IsOptional()
+  @IsString()
+  pickupLocation?: string;
+
+  @IsOptional()
+  @IsString()
+  returnDate?: string; // YYYY-MM-DD
+
+  @IsOptional()
+  @IsString()
+  returnTime?: string; // HH:MM
+
+  // Event Split specific
+  @IsOptional()
+  @IsString()
+  eventVenue?: string; // LUMEN_FIELD, T_MOBILE_PARK, CLIMATE_PLEDGE
 }
