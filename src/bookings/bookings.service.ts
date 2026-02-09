@@ -44,25 +44,74 @@ export class BookingsService {
 
   async createBookingRequest(createBookingDto: CreateBookingRequestDto) {
     // 1. Calculate pricing breakdown
-    const pricingBreakdown = this.pricingService.calculateQuote({
-      serviceType: createBookingDto.serviceType,
-      vehicleType: createBookingDto.vehicleType || 'SEDAN',
-      distance: createBookingDto.distance || 10, // Default distance if not provided
-      pickupDate: createBookingDto.pickupDate,
-      pickupTime: createBookingDto.pickupTime,
-      airportCode: createBookingDto.airportCode,
-      meetAndGreet: createBookingDto.meetAndGreet,
-      childSeatRearFacing: createBookingDto.childSeatRearFacing,
-      childSeatForwardFacing: createBookingDto.childSeatForwardFacing,
-      boosterSeat: createBookingDto.boosterSeat,
-      petTransport: createBookingDto.petTransport,
-      hours: createBookingDto.hours,
-      // Multi-stop
-      stops: createBookingDto.stops,
-      // Legacy fields
-      pickupLocation: createBookingDto.pickupLocation,
-      dropoffLocation: createBookingDto.dropoffLocation,
-    });
+    let pricingBreakdown: any;
+
+    // Handle Event Split separately (different response structure)
+    if (
+      createBookingDto.serviceType === 'SPECIAL_EVENT_SPLIT' &&
+      createBookingDto.returnDate &&
+      createBookingDto.returnTime
+    ) {
+      const eventSplitQuote = this.pricingService.calculateEventSplitQuote({
+        serviceType: createBookingDto.serviceType,
+        vehicleType: createBookingDto.vehicleType || 'SEDAN',
+        distance: createBookingDto.distance || 10,
+        pickupDate: createBookingDto.pickupDate,
+        pickupTime: createBookingDto.pickupTime,
+        returnDate: createBookingDto.returnDate,
+        returnTime: createBookingDto.returnTime,
+        meetAndGreet: createBookingDto.meetAndGreet,
+        childSeatRearFacing: createBookingDto.childSeatRearFacing,
+        childSeatForwardFacing: createBookingDto.childSeatForwardFacing,
+        boosterSeat: createBookingDto.boosterSeat,
+      });
+
+      // Convert Event Split response to PricingBreakdown format
+      pricingBreakdown = {
+        baseFare: eventSplitQuote.leg1.baseFare + eventSplitQuote.leg2.baseFare,
+        tierApplied: 'EVENT_SPLIT',
+        distanceMiles: createBookingDto.distance || 0,
+        serviceCharge: eventSplitQuote.combinedTotal * 0.2,
+        adminFee: 3.0,
+        bookingAdminFee: 3.0,
+        afterHoursSurcharge:
+          (eventSplitQuote.leg1.afterHoursSurcharge || 0) +
+          (eventSplitQuote.leg2.afterHoursSurcharge || 0),
+        holidaySurcharge:
+          (eventSplitQuote.leg1.holidaySurcharge || 0) +
+          (eventSplitQuote.leg2.holidaySurcharge || 0),
+        meetAndGreetFee: createBookingDto.meetAndGreet ? 25.0 : 0,
+        childSeatFees:
+          ((createBookingDto.childSeatRearFacing || 0) +
+            (createBookingDto.childSeatForwardFacing || 0)) *
+          20.0,
+        boosterSeatFee: (createBookingDto.boosterSeat || 0) * 10.0,
+        subtotal: eventSplitQuote.combinedTotal,
+        estimatedTotal: eventSplitQuote.combinedTotal,
+        vehicleType: createBookingDto.vehicleType || 'SEDAN',
+        serviceType: createBookingDto.serviceType,
+        rateType: 'EVENT_SPLIT',
+      };
+    } else {
+      // Regular service types
+      pricingBreakdown = await this.pricingService.calculateQuote({
+        serviceType: createBookingDto.serviceType,
+        vehicleType: createBookingDto.vehicleType || 'SEDAN',
+        distance: createBookingDto.distance || 10,
+        pickupDate: createBookingDto.pickupDate,
+        pickupTime: createBookingDto.pickupTime,
+        airportCode: createBookingDto.airportCode,
+        meetAndGreet: createBookingDto.meetAndGreet,
+        childSeatRearFacing: createBookingDto.childSeatRearFacing,
+        childSeatForwardFacing: createBookingDto.childSeatForwardFacing,
+        boosterSeat: createBookingDto.boosterSeat,
+        petTransport: createBookingDto.petTransport,
+        hours: createBookingDto.hours,
+        stops: createBookingDto.stops,
+        pickupLocation: createBookingDto.pickupLocation,
+        dropoffLocation: createBookingDto.dropoffLocation,
+      });
+    }
 
     // 2. Validate vehicle restrictions
     const hasChildSeats =
@@ -111,6 +160,16 @@ export class BookingsService {
         pickupDateTime: new Date(
           `${createBookingDto.pickupDate}T${createBookingDto.pickupTime}:00`,
         ),
+        ...(createBookingDto.serviceType === 'SPECIAL_EVENT_SPLIT' &&
+        createBookingDto.returnDate &&
+        createBookingDto.returnTime
+          ? {
+              returnDateTime: new Date(
+                `${createBookingDto.returnDate}T${createBookingDto.returnTime}:00`,
+              ),
+            }
+          : {}),
+
         serviceType: createBookingDto.serviceType,
         vehicleType: createBookingDto.vehicleType || 'SEDAN', // Save vehicle type
         bookingStatus: 'PENDING_REVIEW',
@@ -156,6 +215,149 @@ export class BookingsService {
         stops: true, // Include stops in response
       },
     });
+
+    // ============================================================
+    // ROUND TRIP LOGIC: Create return booking if round trip
+    // ============================================================
+    if (
+      createBookingDto.isRoundTrip &&
+      createBookingDto.returnDate &&
+      createBookingDto.returnTime
+    ) {
+      this.logger.log(
+        `Creating return booking for round trip (outbound: ${booking.confirmationId})`,
+      );
+
+      // Parse return date/time
+      const returnDateTime = new Date(
+        `${createBookingDto.returnDate}T${createBookingDto.returnTime}:00`,
+      );
+
+      // Calculate return pricing (same distance, reversed route)
+      const returnPricing = await this.pricingService.calculateQuote({
+        serviceType: createBookingDto.serviceType,
+        vehicleType: createBookingDto.vehicleType || 'SEDAN',
+        distance:
+          createBookingDto.distance || Number(booking.distanceMiles) || 0,
+        pickupDate: createBookingDto.returnDate,
+        pickupTime: createBookingDto.returnTime,
+        airportCode: createBookingDto.airportCode,
+        meetAndGreet: createBookingDto.meetAndGreet,
+        childSeatRearFacing: createBookingDto.childSeatRearFacing,
+        childSeatForwardFacing: createBookingDto.childSeatForwardFacing,
+        boosterSeat: createBookingDto.boosterSeat,
+        petTransport: createBookingDto.petTransport,
+        stops: createBookingDto.stops,
+      });
+
+      // Create return booking with reversed addresses
+      const returnBooking = await this.prisma.booking.create({
+        data: {
+          confirmationId: await this.generateConfirmationId(),
+          passengerName: `${createBookingDto.firstName} ${createBookingDto.lastName}`,
+          passengerPhone: createBookingDto.phone,
+          passengerEmail: createBookingDto.email,
+          ...(createBookingDto.userId
+            ? { userId: createBookingDto.userId }
+            : {}),
+
+          // REVERSED: dropoff becomes pickup, pickup becomes dropoff
+          pickupAddress: createBookingDto.dropoffLocation,
+          dropoffAddress: createBookingDto.pickupLocation,
+          pickupDateTime: returnDateTime,
+
+          serviceType: createBookingDto.serviceType,
+          vehicleType: createBookingDto.vehicleType || 'SEDAN',
+          passengerCount: createBookingDto.passengerCount,
+          luggageCount: createBookingDto.luggageCount,
+          specialInstructions: createBookingDto.specialInstructions
+            ? `[RETURN LEG] ${createBookingDto.specialInstructions}`
+            : '[RETURN LEG]',
+
+          // Pricing (same tier calculation, may differ on surcharges)
+          bookingStatus: 'PENDING_REVIEW',
+          baseFare: returnPricing.baseFare,
+          serviceCharge: returnPricing.serviceCharge,
+          bookingAdminFee: returnPricing.bookingAdminFee,
+          afterHoursSurcharge: returnPricing.afterHoursSurcharge,
+          holidaySurcharge: returnPricing.holidaySurcharge,
+          estimatedTotal: returnPricing.estimatedTotal,
+          distanceMiles: createBookingDto.distance || 0,
+
+          // Premium upgrades (same as outbound)
+          meetAndGreet: createBookingDto.meetAndGreet || false,
+          childSeatRearFacing: createBookingDto.childSeatRearFacing || 0,
+          childSeatForwardFacing: createBookingDto.childSeatForwardFacing || 0,
+          boosterSeat: createBookingDto.boosterSeat || 0,
+          petTransport: createBookingDto.petTransport || false,
+
+          // Airport info (same)
+          airportCode: createBookingDto.airportCode,
+          airportType: createBookingDto.airportType,
+          fboTerminal: createBookingDto.fboTerminal,
+          flightNumber: createBookingDto.flightNumber,
+          airlineCode: createBookingDto.airlineCode,
+          tailNumber: createBookingDto.tailNumber,
+          pilotContact: createBookingDto.pilotContact,
+          hasGlobalEntry: createBookingDto.hasGlobalEntry || false,
+          carryOnOnly: createBookingDto.carryOnOnly || false,
+
+          // Multi-stop
+          additionalStopFee: returnPricing.additionalStopFee || 0,
+          stops: createBookingDto.stops?.length
+            ? {
+                create: createBookingDto.stops.map((stop) => ({
+                  address: stop.address,
+                  stopOrder: stop.stopOrder,
+                })),
+              }
+            : undefined,
+
+          // Round trip linking
+          isRoundTrip: true,
+          linkedBookingId: booking.id,
+          tripLeg: 'RETURN',
+        },
+        include: {
+          stops: true,
+        },
+      });
+
+      // Update outbound booking with round trip info
+      await this.prisma.booking.update({
+        where: { id: booking.id },
+        data: {
+          isRoundTrip: true,
+          linkedBookingId: returnBooking.id,
+          tripLeg: 'OUTBOUND',
+        },
+      });
+
+      this.logger.log(
+        `Round trip created: Outbound ${booking.confirmationId}, Return ${returnBooking.confirmationId}`,
+      );
+
+      // Send notifications for both bookings
+      await this.sendBookingRequestEmail(booking);
+      await this.sendBookingRequestEmail(returnBooking);
+      await this.notifyAdminOfNewRequest(booking);
+      await this.notifyAdminOfNewRequest(returnBooking);
+
+      // Return both bookings with combined total
+      return {
+        booking,
+        returnBooking,
+        isRoundTrip: true,
+        combinedTotal:
+          Number(booking.estimatedTotal) + Number(returnBooking.estimatedTotal),
+        message:
+          'Thank you. Your round trip request is being reviewed for availability. Confirmed quotes for both legs will be sent to your email for final approval and payment.',
+      };
+    }
+
+    // ============================================================
+    // ONE-WAY BOOKING: Standard flow
+    // ============================================================
 
     // 4. Send confirmation email to customer
     await this.sendBookingRequestEmail(booking);
@@ -442,7 +644,7 @@ export class BookingsService {
       const pickupTime = pickupDateObj.toTimeString().slice(0, 5);
 
       // Calculate new pricing
-      const pricingBreakdown = this.pricingService.calculateQuote({
+      const pricingBreakdown = await this.pricingService.calculateQuote({
         serviceType: serviceType as any,
         vehicleType: vehicleType,
         distance: distance,

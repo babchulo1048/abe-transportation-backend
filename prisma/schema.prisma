@@ -27,6 +27,7 @@ enum ServiceType {
   CRUISE_LEISURE
   SPECIAL_EVENTS
   AS_DIRECTED_HOURLY
+  SPECIAL_EVENT_SPLIT
 }
 
 enum VehicleType {
@@ -188,6 +189,7 @@ model Booking {
   pickupAddress      String
   dropoffAddress     String?
   pickupDateTime     DateTime
+  returnDateTime     DateTime? 
   hours              Int?          // For HOURLY_CHARTER only
   airportCode        String?       // SEA, PAE, BFI for airport transfers
   passengerCount     Int?
@@ -254,6 +256,16 @@ model Booking {
 
    // Google Calendar Integration
   calendarEventId       String?  
+
+  // Round Trip Support
+  isRoundTrip        Boolean   @default(false)
+  linkedBookingId    String?   // Links outbound ↔ return bookings
+  tripLeg            String?   // "OUTBOUND" or "RETURN"
+
+   // Event Split meeting point
+  meetingPointVenueId   String?   // lumen-field, t-mobile-park, climate-pledge
+  meetingPointAddress   String?   // Custom or suggested address
+  meetingPointNotes     String?   // Additional driver instructions
 
   // Timestamps
   createdAt          DateTime      @default(now())

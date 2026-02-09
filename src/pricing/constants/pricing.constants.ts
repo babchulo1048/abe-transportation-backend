@@ -8,51 +8,43 @@ export enum VehicleType {
   VAN_14 = 'VAN_14',
 }
 
+/// ===========================================
+// UNIVERSAL BASIC CRATE SYSTEM
+// Updated: February 7, 2026
 // ===========================================
-// DISTANCE TIER THRESHOLDS
-// ===========================================
-export const TIER_THRESHOLDS = {
-  TIER_1_MAX: 10.0, // 0 - 10.0 miles
-  TIER_2_MAX: 30.0, // 10.1 - 30.0 miles
-  TIER_3_MAX: 65.0, // 30.1 - 65.0 miles
-  TIER_4_MIN: 65.1, // 65.1+ miles
-};
 
-// ===========================================
-// BASE RATES (Tier 1: 0-10 miles)
-// ===========================================
+// Base Rates (covers first 10.0 miles)
 export const STANDARD_BASE_RATES: Record<VehicleType, number> = {
   [VehicleType.SEDAN]: 85.0,
-  [VehicleType.SUV]: 95.0,
+  [VehicleType.SUV]: 105.0, // UPDATED from $95 → $105
   [VehicleType.VAN_10]: 225.0,
   [VehicleType.VAN_14]: 250.0,
 };
 
 export const PAE_BASE_RATES: Record<VehicleType, number> = {
-  [VehicleType.SEDAN]: 95.0,
-  [VehicleType.SUV]: 105.0,
-  [VehicleType.VAN_10]: 230.0,
-  [VehicleType.VAN_14]: 255.0,
+  [VehicleType.SEDAN]: 95.0, // +$10 premium
+  [VehicleType.SUV]: 105.0, // same as standard
+  [VehicleType.VAN_10]: 230.0, // +$5 premium
+  [VehicleType.VAN_14]: 255.0, // +$5 premium
 };
 
-// ===========================================
-// PER-MILE RATES
-// ===========================================
-export const MID_TIER_RATE = 4.0; // Tier 2: $4.00/mile over 10
-export const REGIONAL_RATE = 3.85; // Tier 3: $3.85/mile over 30
+// Universal Mileage Tiers (applies to ALL vehicles)
+// Format: Range in miles, rate per mile
+export const MILEAGE_TIERS = [
+  { startMile: 11, endMile: 20, rate: 3.85 }, // Tier 2: 10 miles
+  { startMile: 21, endMile: 30, rate: 4.0 }, // Tier 3: 10 miles
+  { startMile: 31, endMile: 45, rate: 4.25 }, // Tier 4: 15 miles
+  { startMile: 46, endMile: 65, rate: 4.5 }, // Tier 5: 20 miles
+];
 
-// Long-Distance Rates (Tier 4: 65.1+ miles - flat rate from mile 1)
-export const LONG_DISTANCE_RATES: Record<VehicleType, number> = {
-  [VehicleType.SEDAN]: 4.5,
-  [VehicleType.SUV]: 4.75,
-  [VehicleType.VAN_10]: 5.0,
-  [VehicleType.VAN_14]: 5.25,
-};
+// Long-Distance Flat Rate (65.1+ miles)
+export const LONG_DISTANCE_THRESHOLD = 65.1;
+export const LONG_DISTANCE_RATE = 5.0; // Universal $5.00/mile (from mile 1)
 
 // ===========================================
 // MANDATORY FEES
 // ===========================================
-export const ADMIN_FEE = 2.0;
+export const ADMIN_FEE = 3.0;
 export const SERVICE_CHARGE_PERCENTAGE = 0.2; // 20%
 
 // ===========================================
@@ -89,16 +81,18 @@ export const PET_TRANSPORT_FEE = 0.0;
 // ===========================================
 // HOURLY RATES (AS_DIRECTED_HOURLY)
 // ===========================================
+// NEW - Client Update 2 (Feb 7, 2026)
 export const HOURLY_RATES: Record<VehicleType, number> = {
-  [VehicleType.SEDAN]: 75.0,
-  [VehicleType.SUV]: 95.0,
-  [VehicleType.VAN_10]: 110.0,
-  [VehicleType.VAN_14]: 125.0,
+  [VehicleType.SEDAN]: 95.0, // Changed from $75
+  [VehicleType.SUV]: 115.0, // Changed from $95
+  [VehicleType.VAN_10]: 185.0, // Changed from $110
+  [VehicleType.VAN_14]: 210.0, // Changed from $125
 };
 
 export const MINIMUM_HOURS = 3;
-export const SEATTLE_CENTER = { lat: 47.6062, lng: -122.3321 };
-export const HOURLY_MAX_RADIUS_MILES = 20;
+export const DOWNTOWN_SEATTLE_CENTER = { lat: 47.6062, lng: -122.3321 };
+export const HOURLY_INCLUDED_RADIUS_MILES = 30.0; // Changed from 20
+export const HOURLY_OVERAGE_RATE = 4.0; // New: $4/mile outside radius
 
 // ===========================================
 // CRUISE/LEISURE FLAT RATES
@@ -164,3 +158,64 @@ export const ALL_PREMIUM_AIRPORTS = [...PAE_AIRPORTS, ...FBO_PREMIUM_AIRPORTS];
 // ===========================================
 export const ADDITIONAL_STOP_FEE = 25.0;
 export const MAX_ADDITIONAL_STOPS = 5;
+
+// NEW: Routine Point-to-Point Rates
+export const ROUTINE_BASE_RATES: Record<VehicleType, number> = {
+  SEDAN: 95.0,
+  SUV: 115.0, // Down from $130
+  VAN_10: 235.0, // NEW
+  VAN_14: 260.0, // NEW
+};
+
+// NEW: Routine Mileage Tiers
+export const ROUTINE_MILEAGE_TIERS = [
+  { startMile: 11, endMile: 20, rate: 3.85 }, // Changed from $3.00
+  { startMile: 21, endMile: 30, rate: 4.0 }, // Same
+  { startMile: 31, endMile: 45, rate: 4.25 }, // Changed from $5.50
+  { startMile: 46, endMile: 65, rate: 4.5 }, // Changed from $6.00
+];
+
+// CHANGED: Fees
+export const GRATUITY_PERCENTAGE = 0.2; // Was SERVICE_CHARGE_PERCENTAGE: 0.10
+export const BOOKING_FEE = 3.0; // Was ADMIN_FEE: 5.0
+
+// ===========================================
+// SPECIAL EVENT SPLIT (NEW SERVICE TYPE)
+//
+// ===========================================
+
+// Event Split Base Rates (same as Routine Point-to-Point)
+export const EVENT_SPLIT_BASE_RATES: Record<VehicleType, number> = {
+  SEDAN: 95.0,
+  SUV: 115.0,
+  VAN_10: 185.0,
+  VAN_14: 210.0,
+};
+
+// Event Premiums (added to Leg 2 ONLY - pickup)
+export const EVENT_SPLIT_PREMIUMS: Record<VehicleType, number> = {
+  SEDAN: 50.0,
+  SUV: 100.0,
+  VAN_10: 150.0,
+  VAN_14: 200.0,
+};
+
+// Radius and overage (same as hourly)
+export const EVENT_SPLIT_INCLUDED_RADIUS_MILES = 30.0;
+export const EVENT_SPLIT_OVERAGE_RATE = 4.0; // Per mile outside radius
+
+// FBO/Private Aviation Premium Rates (includes first 15 miles)
+export const FBO_BASE_RATES: Record<VehicleType, number> = {
+  [VehicleType.SEDAN]: 115.0,
+  [VehicleType.SUV]: 135.0,
+  [VehicleType.VAN_10]: 215.0,
+  [VehicleType.VAN_14]: 245.0,
+};
+
+export const FBO_INCLUDED_MILES = 15.0;
+export const FBO_PER_MILE_RATE = 4.5;
+
+// Deadhead Dispatch Fee
+export const HEADQUARTERS_ZIP = '98101';
+export const FREE_DISPATCH_RADIUS_MILES = 30.0;
+export const DISPATCH_FEE_PER_MILE = 4.0;

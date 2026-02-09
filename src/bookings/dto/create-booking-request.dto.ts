@@ -24,6 +24,7 @@ export enum ServiceType {
   CRUISE_LEISURE = 'CRUISE_LEISURE',
   SPECIAL_EVENTS = 'SPECIAL_EVENTS',
   AS_DIRECTED_HOURLY = 'AS_DIRECTED_HOURLY',
+  SPECIAL_EVENT_SPLIT = 'SPECIAL_EVENT_SPLIT',
 }
 
 // Multi-stop DTO
@@ -180,4 +181,29 @@ export class CreateBookingRequestDto {
   @IsOptional()
   @IsString()
   pilotContact?: string;
+
+  // Round Trip Support
+  @IsOptional()
+  @IsBoolean()
+  isRoundTrip?: boolean;
+
+  @IsOptional()
+  @IsString()
+  meetingPointVenueId?: string;
+
+  @IsOptional()
+  @IsString()
+  meetingPointAddress?: string;
+
+  @IsOptional()
+  @IsString()
+  meetingPointNotes?: string;
+
+  @IsOptional()
+  @IsDateString()
+  returnDate?: string; // YYYY-MM-DD
+
+  @IsOptional()
+  @IsString()
+  returnTime?: string; // HH:MM
 }

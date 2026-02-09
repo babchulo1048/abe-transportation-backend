@@ -13,11 +13,15 @@ export class SmsService {
     confirmationId: string,
     pickupAddress: string,
     pickupDateTime: string,
+    serviceType?: string,
+    returnDateTime?: string,
   ): Promise<any> {
     const message = SmsTemplates.bookingConfirmation(
       confirmationId,
       pickupAddress,
       pickupDateTime,
+      serviceType,
+      returnDateTime,
     );
     return this.twilioService.sendSMS(phoneNumber, message);
   }

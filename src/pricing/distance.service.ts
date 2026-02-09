@@ -5,6 +5,10 @@ import {
   TravelMode,
   Status,
 } from '@googlemaps/google-maps-services-js';
+import {
+  FREE_DISPATCH_RADIUS_MILES,
+  DISPATCH_FEE_PER_MILE,
+} from './constants/pricing.constants';
 
 export interface DistanceResult {
   distanceMiles: number;
@@ -179,6 +183,43 @@ export class DistanceService {
         HttpStatus.SERVICE_UNAVAILABLE,
       );
     }
+  }
+
+  /**
+   * Calculate distance from HQ to pickup location
+   */
+  async getDistanceFromHQ(pickupAddress: string): Promise<number> {
+    const hqAddress = '98101, Seattle, WA'; // Or full address
+
+    const result = await this.getDistanceMatrix(hqAddress, pickupAddress);
+
+    if (!result.distanceMiles) {
+      throw new Error('Unable to calculate distance from headquarters');
+    }
+
+    return result.distanceMiles; // in miles
+  }
+
+  /**
+   * Calculate dispatch fee if pickup is beyond free zone
+   */
+  async calculateDispatchFee(pickupAddress: string): Promise<{
+    distanceFromHQ: number;
+    dispatchFee: number;
+    isBeyondFreeZone: boolean;
+  }> {
+    const distanceFromHQ = await this.getDistanceFromHQ(pickupAddress);
+    const isBeyondFreeZone = distanceFromHQ > FREE_DISPATCH_RADIUS_MILES;
+
+    const dispatchFee = isBeyondFreeZone
+      ? (distanceFromHQ - FREE_DISPATCH_RADIUS_MILES) * DISPATCH_FEE_PER_MILE
+      : 0;
+
+    return {
+      distanceFromHQ,
+      dispatchFee,
+      isBeyondFreeZone,
+    };
   }
 
   /**
