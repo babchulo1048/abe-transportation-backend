@@ -71,10 +71,17 @@ export class NotificationsService {
       distanceCharge: number;
       totalFare: number;
       paymentMethod: string;
+      secondaryEmail?: string;
     },
   ): Promise<void> {
     try {
       await this.emailService.sendBookingReceipt(email, receiptData);
+      if (receiptData.secondaryEmail) {
+        await this.emailService.sendBookingReceipt(
+          receiptData.secondaryEmail,
+          receiptData,
+        );
+      }
       this.logger.log(`Booking receipt sent to ${email}`);
     } catch (error) {
       this.logger.error('Failed to send booking receipt', error);
@@ -143,6 +150,26 @@ export class NotificationsService {
             error.message,
           );
         });
+    }
+
+    // ✅ ADD THIS: CC for Secondary Email
+    if (booking.secondaryEmail) {
+      this.emailService
+        .sendBookingConfirmation(booking.secondaryEmail, {
+          passengerName: booking.passengerName || 'Valued Customer',
+          confirmationId: booking.confirmationId,
+          pickupAddress: booking.pickupAddress || 'Address TBD',
+          dropoffAddress: booking.dropoffAddress || 'Address TBD',
+          pickupDateTime: pickupDateTime,
+          bookingType: booking.serviceType || booking.type || 'Transfer',
+          estimatedFare: booking.estimatedTotal || booking.estimatedFare || 0,
+          serviceType: booking.serviceType, // Ensure consistency
+          returnDateTime: returnDateTime, // Ensure consistency
+        })
+        .then(() =>
+          this.logger.log(`CC confirmation sent to ${booking.secondaryEmail}`),
+        )
+        .catch((err) => this.logger.error(`CC Email failed`, err.message));
     }
 
     // NEW: Create Google Calendar Event
@@ -239,6 +266,27 @@ export class NotificationsService {
         .catch((error) => {
           this.logger.error('Failed to send email to customer', error.message);
         });
+    }
+
+    // ✅ ADD THIS: CC for Driver Assignment
+    if (booking.secondaryEmail) {
+      this.emailService
+        .sendDriverAssignment(booking.secondaryEmail, {
+          passengerName: booking.passengerName,
+          confirmationId: booking.confirmationId,
+          driverName: booking.driver?.user?.name || 'Your driver',
+          driverPhone: booking.driver?.user?.phone || '',
+          licenseNumber: booking.driver?.licenseNumber || '',
+          vehicleMake: booking.vehicle?.make || '',
+          vehicleModel: booking.vehicle?.model || '',
+          vehicleColor: booking.vehicle?.color || '',
+          vehiclePlate: booking.vehicle?.licensePlate || '',
+          pickupAddress: booking.pickupAddress,
+          pickupDateTime: pickupDateTime,
+        })
+        .catch((err) =>
+          this.logger.error('CC driver assignment failed', err.message),
+        );
     }
 
     if (booking.driver?.user?.email) {
@@ -362,6 +410,7 @@ export class NotificationsService {
 
   async sendPaymentLinkEmail(data: {
     email: string;
+    secondaryEmail?: string;
     passengerName: string;
     confirmationId: string;
     pickupAddress: string;
@@ -380,6 +429,20 @@ export class NotificationsService {
         amount: data.amount,
         paymentLink: data.paymentLink,
       });
+
+      // CC: Send payment link to secondary email
+      if (data.secondaryEmail) {
+        await this.emailService.sendPaymentLink(data.secondaryEmail, {
+          passengerName: data.passengerName,
+          confirmationId: data.confirmationId,
+          pickupAddress: data.pickupAddress,
+          dropoffAddress: data.dropoffAddress,
+          pickupDateTime: data.pickupDateTime,
+          amount: data.amount,
+          paymentLink: data.paymentLink,
+        });
+        this.logger.log(`CC payment link sent to ${data.secondaryEmail}`);
+      }
 
       this.logger.log(
         `Payment link email sent to ${data.email} for ${data.confirmationId}`,

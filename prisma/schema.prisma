@@ -73,9 +73,12 @@ enum PaymentStatus {
 model User {
   id            String    @id @default(uuid())
   email         String    @unique
+  secondaryEmail String?                    // ✅ ADD THIS - CC email for notifications
   emailVerified Boolean   @default(false)
   name          String
   phone         String?
+  countryCode   String    @default("+1")
+  whatsappEnabled Boolean @default(false)
   role          UserRole  @default(CUSTOMER)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
@@ -91,6 +94,7 @@ model User {
   notifications Notification[]
 
   @@index([email])
+  @@index([phone])
   @@map("user")
 }
 
@@ -184,6 +188,9 @@ model Booking {
   passengerName      String
   passengerPhone     String
   passengerEmail     String?
+  secondaryEmail     String?            // CC for travel arranger / exec assistant
+  passengerCountryCode String  @default("+1")
+  passengerWhatsapp  Boolean  @default(false)
 
   // Trip Details
   pickupAddress      String
@@ -266,6 +273,15 @@ model Booking {
   meetingPointVenueId   String?   // lumen-field, t-mobile-park, climate-pledge
   meetingPointAddress   String?   // Custom or suggested address
   meetingPointNotes     String?   // Additional driver instructions
+
+   // Wait time tracking
+  waitTimeMinutes       Int?      @default(0)
+  waitTimeFee           Decimal?  @default(0.00) @db.Decimal(10, 2)
+
+   // Pier/Cruise fields
+  pierPickup       String?
+  pierDropoff      String?
+  pierSurcharge    Decimal? @default(0) @db.Decimal(10, 2)
 
   // Timestamps
   createdAt          DateTime      @default(now())

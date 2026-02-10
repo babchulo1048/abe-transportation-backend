@@ -8,10 +8,14 @@ import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import * as bcrypt from 'bcrypt';
 import { randomBytes } from 'crypto';
+import { SmsService } from '../notifications/sms/sms.service';
 
 @Injectable()
 export class AuthService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private smsService: SmsService,
+  ) {}
 
   async register(dto: RegisterDto) {
     // Check if user already exists
@@ -23,6 +27,18 @@ export class AuthService {
       throw new ConflictException('User with this email already exists');
     }
 
+    // Also check by phone number
+    if (dto.phone) {
+      const existingByPhone = await this.prisma.user.findFirst({
+        where: { phone: dto.phone },
+      });
+      if (existingByPhone) {
+        throw new ConflictException(
+          'User with this phone number already exists',
+        );
+      }
+    }
+
     // Hash password with bcrypt (12 rounds as per Better Auth standards)
     const hashedPassword = await bcrypt.hash(dto.password, 12);
 
@@ -30,14 +46,17 @@ export class AuthService {
     const user = await this.prisma.user.create({
       data: {
         email: dto.email,
-        name: dto.name,
+        secondaryEmail: dto.secondaryEmail, // ✅ ADD THIS
+        name: `${dto.firstName} ${dto.lastName}`,
         phone: dto.phone,
-        role: dto.role || undefined, // Use provided role or let Prisma use default (CUSTOMER)
-        emailVerified: false, // Set to true if email verification is disabled
+        countryCode: dto.countryCode || '+1',
+        whatsappEnabled: dto.whatsappEnabled || false,
+        role: dto.role || undefined,
+        emailVerified: false,
         accounts: {
           create: {
-            accountId: dto.email, // Use email as account ID for email/password provider
-            providerId: 'credential', // Better Auth credential provider
+            accountId: dto.email,
+            providerId: 'credential',
             password: hashedPassword,
           },
         },
@@ -45,8 +64,11 @@ export class AuthService {
       select: {
         id: true,
         email: true,
+        secondaryEmail: true,
         name: true,
         phone: true,
+        countryCode: true,
+        whatsappEnabled: true,
         role: true,
         createdAt: true,
       },
@@ -216,6 +238,122 @@ export class AuthService {
       userId: session.userId,
       sessionId: session.id,
       user: session.user,
+    };
+  }
+
+  // ============================================
+  // PHONE-BASED OTP LOGIN
+  // ============================================
+
+  async sendOtp(phone: string, countryCode: string = '+1') {
+    const fullPhone = `${countryCode}${phone.replace(/\D/g, '')}`;
+
+    // Generate 6-digit OTP
+    const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes
+
+    // Store OTP in Verification model
+    await this.prisma.verification.upsert({
+      where: {
+        identifier_value: {
+          identifier: fullPhone,
+          value: 'phone-otp',
+        },
+      },
+      update: {
+        value: otpCode,
+        expiresAt,
+        updatedAt: new Date(),
+      },
+      create: {
+        identifier: fullPhone,
+        value: otpCode,
+        expiresAt,
+      },
+    });
+
+    // Send OTP via SMS
+    await this.smsService.sendOtp(fullPhone, otpCode);
+
+    return {
+      message: 'OTP sent successfully',
+      phone: fullPhone,
+      expiresInSeconds: 300,
+    };
+  }
+
+  async verifyOtp(
+    phone: string,
+    otpCode: string,
+    countryCode: string = '+1',
+    ipAddress?: string,
+    userAgent?: string,
+  ) {
+    const fullPhone = `${countryCode}${phone.replace(/\D/g, '')}`;
+
+    // Find OTP
+    const verification = await this.prisma.verification.findFirst({
+      where: {
+        identifier: fullPhone,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (!verification) {
+      throw new UnauthorizedException(
+        'No OTP found. Please request a new code.',
+      );
+    }
+
+    if (verification.expiresAt < new Date()) {
+      throw new UnauthorizedException(
+        'OTP expired. Please request a new code.',
+      );
+    }
+
+    if (verification.value !== otpCode) {
+      throw new UnauthorizedException('Invalid OTP code.');
+    }
+
+    // Delete used OTP
+    await this.prisma.verification.delete({
+      where: { id: verification.id },
+    });
+
+    // Find user by phone
+    let user = await this.prisma.user.findFirst({
+      where: { phone: { contains: phone.replace(/\D/g, '') } },
+    });
+
+    if (!user) {
+      throw new UnauthorizedException(
+        'No account found with this phone number. Please register first.',
+      );
+    }
+
+    // Generate session
+    const sessionToken = this.generateSessionToken();
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+    await this.prisma.session.create({
+      data: {
+        userId: user.id,
+        token: sessionToken,
+        expiresAt,
+        ipAddress,
+        userAgent,
+      },
+    });
+
+    return {
+      accessToken: sessionToken,
+      expiresAt,
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
+      },
     };
   }
 

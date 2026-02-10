@@ -105,4 +105,19 @@ export class CalculateQuoteDto {
   @IsOptional()
   @IsString()
   eventVenue?: string; // LUMEN_FIELD, T_MOBILE_PARK, CLIMATE_PLEDGE
+
+  // Wait time (NEW - for recalculation after trip)
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  waitTimeMinutes?: number;
+
+  // Pier/Cruise (NEW)
+  @IsOptional()
+  @IsString()
+  pierPickup?: string; // PIER_66, PIER_69, PIER_91
+
+  @IsOptional()
+  @IsString()
+  pierDropoff?: string; // PIER_66, PIER_69, PIER_91
 }

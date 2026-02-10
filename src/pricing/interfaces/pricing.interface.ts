@@ -41,6 +41,13 @@ export interface PricingInput {
   isRoundTrip?: boolean;
   returnDate?: string;
   returnTime?: string;
+
+  // Wait time
+  waitTimeMinutes?: number; // NEW
+
+  // Pier/Cruise
+  pierPickup?: string; // NEW: PIER_66, PIER_69, PIER_91
+  pierDropoff?: string; // NEW: PIER_66, PIER_69, PIER_91
 }
 
 export interface PricingBreakdown {
@@ -84,6 +91,18 @@ export interface PricingBreakdown {
   dispatchFee?: number;
   distanceFromHQ?: number;
   isBeyondFreeZone?: boolean;
+
+  // Wait time fields (NEW)
+  waitTimeFee?: number;
+  waitTimeMinutes?: number;
+  billableWaitMinutes?: number;
+  waitTimeGraceMinutes?: number;
+  waitTimePerMinuteRate?: number;
+
+  // Pier/Cruise fields (NEW)
+  pierSurcharge?: number;
+  isPierPickup?: boolean;
+  pierLocation?: string;
 }
 
 export interface TierCalculation {

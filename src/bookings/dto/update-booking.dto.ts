@@ -181,6 +181,35 @@ export class UpdateBookingDto {
   @Min(0)
   finalQuoteAmount?: number;
 
+  // === WAIT TIME (Point-to-Point Post-Trip) ===
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(240) // Max 4 hours wait time
+  waitTimeMinutes?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  waitTimeFee?: number;
+
+  // === PIER/CRUISE ===
+  @IsOptional()
+  @IsString()
+  pierPickup?: string;
+
+  @IsOptional()
+  @IsString()
+  pierDropoff?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  pierSurcharge?: number;
+
   // === NOTES & STATUS ===
   @IsOptional()
   @IsString()

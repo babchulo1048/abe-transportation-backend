@@ -130,4 +130,9 @@ export class SmsService {
       throw error;
     }
   }
+
+  async sendOtp(phoneNumber: string, otpCode: string): Promise<any> {
+    const message = `Your A.B.E. Towncar verification code is: ${otpCode}. This code expires in 5 minutes. Do not share this code.`;
+    return this.twilioService.sendSMS(phoneNumber, message);
+  }
 }

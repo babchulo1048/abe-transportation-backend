@@ -91,6 +91,9 @@ export class BookingsService {
         vehicleType: createBookingDto.vehicleType || 'SEDAN',
         serviceType: createBookingDto.serviceType,
         rateType: 'EVENT_SPLIT',
+        secondaryEmail: createBookingDto.secondaryEmail,
+        passengerCountryCode: createBookingDto.countryCode || '+1',
+        passengerWhatsapp: createBookingDto.whatsappEnabled || false,
       };
     } else {
       // Regular service types
@@ -110,6 +113,8 @@ export class BookingsService {
         stops: createBookingDto.stops,
         pickupLocation: createBookingDto.pickupLocation,
         dropoffLocation: createBookingDto.dropoffLocation,
+        pierPickup: createBookingDto.pierPickup, // ✅ ADD THIS
+        pierDropoff: createBookingDto.pierDropoff, // ✅ ADD THIS
       });
     }
 
@@ -155,6 +160,9 @@ export class BookingsService {
         passengerName: `${createBookingDto.firstName} ${createBookingDto.lastName}`,
         passengerPhone: createBookingDto.phone,
         passengerEmail: createBookingDto.email,
+        secondaryEmail: createBookingDto.secondaryEmail, // ✅ CC email
+        passengerCountryCode: createBookingDto.countryCode || '+1', // ✅ Country code
+        passengerWhatsapp: createBookingDto.whatsappEnabled || false, // ✅ WhatsApp
         pickupAddress: createBookingDto.pickupLocation,
         dropoffAddress: createBookingDto.dropoffLocation,
         pickupDateTime: new Date(
@@ -196,9 +204,16 @@ export class BookingsService {
         hasGlobalEntry: createBookingDto.hasGlobalEntry || false,
         carryOnOnly: createBookingDto.carryOnOnly || false,
 
+        waitTimeMinutes: pricingBreakdown.waitTimeMinutes || 0,
+        waitTimeFee: pricingBreakdown.waitTimeFee || 0,
+
         // Private aviation fields
         tailNumber: createBookingDto.tailNumber,
         pilotContact: createBookingDto.pilotContact,
+        // Pier/Cruise fields
+        pierPickup: createBookingDto.pierPickup,
+        pierDropoff: createBookingDto.pierDropoff,
+        pierSurcharge: pricingBreakdown.pierSurcharge || 0,
         ...(createBookingDto.userId ? { userId: createBookingDto.userId } : {}),
         // Multi-stop
         additionalStopFee: pricingBreakdown.additionalStopFee || 0,
@@ -594,7 +609,8 @@ export class BookingsService {
       updateBookingDto.boosterSeat !== undefined ||
       updateBookingDto.petTransport !== undefined ||
       updateBookingDto.hours !== undefined ||
-      updateBookingDto.stops !== undefined;
+      updateBookingDto.stops !== undefined ||
+      updateBookingDto.waitTimeMinutes !== undefined;
 
     if (
       updateBookingDto.passengerCount !== undefined ||
@@ -611,6 +627,8 @@ export class BookingsService {
       this.validateVehicleCapacity(vehicleType, passengerCount, luggageCount);
     }
 
+    // Extract stops from DTO (handled separately as it's a relation)
+    const stopsData = updateBookingDto.stops;
     if (shouldRecalculatePricing) {
       // Use updated values or fall back to existing booking values (convert Decimal to number)
       const distance = Number(
@@ -655,6 +673,23 @@ export class BookingsService {
         childSeatRearFacing: childSeatRearFacing,
         childSeatForwardFacing: childSeatForwardFacing,
         boosterSeat: boosterSeat,
+        petTransport:
+          updateBookingDto.petTransport ?? booking.petTransport ?? false, // ✅ ADD
+        airportCode:
+          (updateBookingDto.airportCode ?? booking.airportCode) || undefined, // ✅ ADD
+        pickupLocation: updateBookingDto.pickupAddress ?? booking.pickupAddress, // ✅ ADD - Prevents distance API call
+        waitTimeMinutes:
+          updateBookingDto.waitTimeMinutes ?? booking.waitTimeMinutes ?? 0, // ✅ ADD
+        pierPickup:
+          (updateBookingDto.pierPickup ?? booking.pierPickup) || undefined,
+        pierDropoff:
+          (updateBookingDto.pierDropoff ?? booking.pierDropoff) || undefined,
+        stops:
+          stopsData?.map((stop) => ({
+            // ✅ ADD
+            address: stop.address,
+            stopOrder: stop.stopOrder,
+          })) ?? [],
       });
 
       // Add pricing to update data
@@ -668,13 +703,15 @@ export class BookingsService {
       updateBookingDto.distanceMiles = distance;
       updateBookingDto.rateType = pricingBreakdown.rateType;
 
+      // ✅ ADDED: Update wait time fee from recalculated pricing
+      updateBookingDto.waitTimeFee = pricingBreakdown.waitTimeFee;
+
       this.logger.log(
         `Recalculated pricing for booking ${id}: $${pricingBreakdown.estimatedTotal} (distance: ${distance} mi)`,
       );
     }
 
-    // Extract stops from DTO (handled separately as it's a relation)
-    const { stops: stopsData, ...bookingData } = updateBookingDto;
+    const { stops, ...bookingData } = updateBookingDto;
 
     // Clean up undefined values before sending to Prisma
     const cleanedData = Object.fromEntries(
