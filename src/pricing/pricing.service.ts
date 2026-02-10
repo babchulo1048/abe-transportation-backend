@@ -38,6 +38,14 @@ import {
   FBO_BASE_RATES,
   FBO_INCLUDED_MILES,
   FBO_PER_MILE_RATE,
+  WAIT_TIME_GRACE_MINUTES,
+  WAIT_TIME_PER_MINUTE,
+  PIER_LOCATIONS,
+  PierLocation,
+  PIER_PICKUP_SURCHARGE,
+  LOCAL_PIER_MAX_DISTANCE,
+  LOCAL_PIER_BASE_RATES,
+  AIRPORT_PIER_BASE_RATES,
 } from './constants/pricing.constants';
 import {
   PricingInput,
@@ -45,6 +53,15 @@ import {
   TierCalculation,
 } from './interfaces/pricing.interface';
 import { DistanceService } from './distance.service';
+
+// ✅ ADD THIS INTERFACE
+interface PremiumAddOns {
+  meetAndGreet?: boolean;
+  childSeatRearFacing?: number;
+  childSeatForwardFacing?: number;
+  boosterSeat?: number;
+  petTransport?: boolean;
+}
 
 @Injectable()
 export class PricingService {
@@ -101,17 +118,48 @@ export class PricingService {
         break;
 
       case 'POINT_TO_POINT':
-        // Use ROUTINE pricing for Point-to-Point
-        baseFareResult = await this.calculateRoutinePointToPointFare(
+        return await this.calculateRoutinePointToPointFare(
           input.pickupLocation || '',
-          input.distance,
           vehicleType,
+          input.distance,
+          input.pickupDate,
+          input.pickupTime,
+          {
+            meetAndGreet: input.meetAndGreet,
+            childSeatRearFacing: input.childSeatRearFacing,
+            childSeatForwardFacing: input.childSeatForwardFacing,
+            boosterSeat: input.boosterSeat,
+            petTransport: input.petTransport,
+          },
+          input.stops || [],
+          input.waitTimeMinutes || 0,
         );
-        break;
-
       case 'CRUISE_LEISURE':
-        baseFareResult = this.calculateCruiseFare(input.distance, vehicleType);
-        break;
+        // ✅ ADD THIS LOG
+        console.log('🔍 CRUISE_LEISURE Case - Input Object:', {
+          'input.pierPickup': input.pierPickup,
+          'input.pierDropoff': input.pierDropoff,
+          'typeof input.pierPickup': typeof input.pierPickup,
+          'input object keys': Object.keys(input),
+          'full input': input,
+        });
+        return this.calculateCruiseFare(
+          vehicleType,
+          input.distance || 10, // ✅ FIXED: use input.distance
+          input.pickupDate, // ✅ FIXED: use input.pickupDate
+          input.pickupTime, // ✅ FIXED: use input.pickupTime
+          {
+            // ✅ FIXED: construct addOns object
+            meetAndGreet: input.meetAndGreet,
+            childSeatRearFacing: input.childSeatRearFacing,
+            childSeatForwardFacing: input.childSeatForwardFacing,
+            boosterSeat: input.boosterSeat,
+            petTransport: input.petTransport,
+          },
+          input.pierPickup,
+          input.pierDropoff,
+          input.airportCode === 'SEA',
+        );
 
       case 'SPECIAL_EVENTS':
         baseFareResult = this.calculateSpecialEventsFare(
@@ -159,10 +207,8 @@ export class PricingService {
     const subtotal = baseFareResult.subtotal;
 
     // Use new fee structure: 20% Gratuity + $3 Booking Fee
-    // Applies to: POINT_TO_POINT and AS_DIRECTED_HOURLY
-    const isNewFeeStructure =
-      input.serviceType === 'POINT_TO_POINT' ||
-      input.serviceType === 'AS_DIRECTED_HOURLY';
+    // Applies to: AS_DIRECTED_HOURLY (POINT_TO_POINT returns early and handles its own fees)
+    const isNewFeeStructure = input.serviceType === 'AS_DIRECTED_HOURLY';
 
     const feePercentage = isNewFeeStructure
       ? GRATUITY_PERCENTAGE
@@ -256,6 +302,7 @@ export class PricingService {
   ): Promise<{
     valid: boolean;
     message?: string;
+    redirect?: 'POINT_TO_POINT';
     distances?: { pickup: number; dropoff: number };
   }> {
     try {
@@ -281,7 +328,7 @@ export class PricingService {
 
       if (!pickupValid || !dropoffValid) {
         let message = `Hourly service is only available within
-  ${HOURLY_INCLUDED_RADIUS_MILES}-mile radius of Seattle. `;
+${HOURLY_INCLUDED_RADIUS_MILES}-mile radius of Seattle. `;
 
         if (!pickupValid) {
           message += `Pickup location is ${pickupDistance} miles from Seattle. `;
@@ -294,6 +341,8 @@ export class PricingService {
           valid: false,
           message,
           distances: { pickup: pickupDistance, dropoff: dropoffDistance },
+          // 👇 ADD THIS LINE 👇
+          redirect: 'POINT_TO_POINT', // ✅ ADD THIS!
         };
       }
 
@@ -398,49 +447,174 @@ export class PricingService {
    */
   private async calculateRoutinePointToPointFare(
     pickupLocation: string,
-    distance: number,
     vehicleType: VehicleType,
-  ): Promise<TierCalculation> {
+    distanceMiles: number,
+    pickupDate: string,
+    pickupTime: string,
+    addOns: {
+      meetAndGreet?: boolean;
+      childSeatRearFacing?: number;
+      childSeatForwardFacing?: number;
+      boosterSeat?: number;
+      petTransport?: boolean;
+    },
+    stops: { address: string; stopOrder: number }[] = [],
+    waitTimeMinutes: number = 0,
+  ): Promise<PricingBreakdown> {
+    // Calculate add-on fees
+    const meetAndGreetFee = addOns.meetAndGreet ? MEET_AND_GREET_FEE : 0;
+    const childSeatFees = this.calculateChildSeatFees(
+      addOns.childSeatRearFacing,
+      addOns.childSeatForwardFacing,
+    );
+    const boosterSeatFee = (addOns.boosterSeat || 0) * BOOSTER_SEAT_FEE;
+
+    // Calculate additional stop fees
+    const additionalStops = stops?.length || 0;
+    const additionalStopFee = this.roundToTwo(
+      additionalStops * ADDITIONAL_STOP_FEE,
+    );
+
+    // Calculate surcharges
+    const afterHoursSurcharge = this.calculateAfterHoursSurcharge(pickupTime);
+    const holidaySurcharge = this.calculateHolidaySurcharge(pickupDate);
+
     // LONG-DISTANCE OVERRIDE (65.1+ miles)
-    // Same as universal system
-    if (distance >= LONG_DISTANCE_THRESHOLD) {
-      const subtotal = this.roundToTwo(distance * LONG_DISTANCE_RATE);
+    if (distanceMiles >= LONG_DISTANCE_THRESHOLD) {
+      const baseFare = this.roundToTwo(distanceMiles * LONG_DISTANCE_RATE);
+
+      // Calculate dispatch fee
+      const { dispatchFee, distanceFromHQ, isBeyondFreeZone } =
+        await this.distanceService.calculateDispatchFee(pickupLocation);
+
+      // Calculate wait time fee
+      const { waitTimeFee, billableMinutes, graceMinutes } =
+        this.calculateWaitTimeFee(vehicleType, waitTimeMinutes);
+
+      const fareSubtotal = this.roundToTwo(
+        baseFare +
+          dispatchFee +
+          waitTimeFee +
+          meetAndGreetFee +
+          childSeatFees +
+          boosterSeatFee +
+          additionalStopFee,
+      );
+
+      const serviceCharge = this.roundToTwo(fareSubtotal * GRATUITY_PERCENTAGE);
+      const adminFee = BOOKING_FEE;
+      const estimatedTotal = this.roundToTwo(
+        fareSubtotal +
+          serviceCharge +
+          adminFee +
+          afterHoursSurcharge +
+          holidaySurcharge,
+      );
+
       return {
-        tier: 'TIER_LONG_DISTANCE',
-        baseFare: 0,
-        tier2Charge: 0,
-        tier3Charge: 0,
-        tier4Charge: subtotal,
-        subtotal,
+        baseFare,
+        tierApplied: 'TIER_LONG_DISTANCE',
+        distanceMiles,
+        serviceCharge,
+        adminFee,
+        bookingAdminFee: adminFee,
+        afterHoursSurcharge,
+        holidaySurcharge,
+        meetAndGreetFee,
+        childSeatFees,
+        boosterSeatFee,
+        additionalStops,
+        additionalStopFee,
+        dispatchFee,
+        distanceFromHQ,
+        isBeyondFreeZone,
+        waitTimeFee,
+        waitTimeMinutes,
+        billableWaitMinutes: billableMinutes,
+        waitTimeGraceMinutes: graceMinutes,
+        waitTimePerMinuteRate: WAIT_TIME_PER_MINUTE[vehicleType],
+        subtotal: fareSubtotal,
+        estimatedTotal,
+        vehicleType,
+        serviceType: 'POINT_TO_POINT',
+        rateType: 'ROUTINE_P2P',
       };
     }
 
-    // Get ROUTINE base rate (no PAE override for routine)
+    // Get ROUTINE base rate
     const baseFare = ROUTINE_BASE_RATES[vehicleType];
 
     // SHORT TRIP (0-10 miles): Base fare only
-    if (distance <= 10.0) {
+    if (distanceMiles <= 10.0) {
+      // Calculate dispatch fee
+      const { dispatchFee, distanceFromHQ, isBeyondFreeZone } =
+        await this.distanceService.calculateDispatchFee(pickupLocation);
+
+      // Calculate wait time fee
+      const { waitTimeFee, billableMinutes, graceMinutes } =
+        this.calculateWaitTimeFee(vehicleType, waitTimeMinutes);
+
+      const fareSubtotal = this.roundToTwo(
+        baseFare +
+          dispatchFee +
+          waitTimeFee +
+          meetAndGreetFee +
+          childSeatFees +
+          boosterSeatFee +
+          additionalStopFee,
+      );
+
+      const serviceCharge = this.roundToTwo(fareSubtotal * GRATUITY_PERCENTAGE);
+      const adminFee = BOOKING_FEE;
+      const estimatedTotal = this.roundToTwo(
+        fareSubtotal +
+          serviceCharge +
+          adminFee +
+          afterHoursSurcharge +
+          holidaySurcharge,
+      );
+
       return {
-        tier: 'TIER_1',
         baseFare,
-        tier2Charge: 0,
-        tier3Charge: 0,
-        tier4Charge: 0,
-        subtotal: baseFare,
+        tierApplied: 'TIER_1',
+        distanceMiles,
+        serviceCharge,
+        adminFee,
+        bookingAdminFee: adminFee,
+        afterHoursSurcharge,
+        holidaySurcharge,
+        meetAndGreetFee,
+        childSeatFees,
+        boosterSeatFee,
+        additionalStops,
+        additionalStopFee,
+        dispatchFee,
+        distanceFromHQ,
+        isBeyondFreeZone,
+        waitTimeFee,
+        waitTimeMinutes,
+        billableWaitMinutes: billableMinutes,
+        waitTimeGraceMinutes: graceMinutes,
+        waitTimePerMinuteRate: WAIT_TIME_PER_MINUTE[vehicleType],
+        subtotal: fareSubtotal,
+        estimatedTotal,
+        vehicleType,
+        serviceType: 'POINT_TO_POINT',
+        rateType: 'ROUTINE_P2P',
       };
     }
 
     // INCREMENTAL STAIRCASE (10.1-65.0 miles)
-    // Uses ROUTINE_MILEAGE_TIERS (different rates than standard)
     let totalMileageCharge = 0;
     const tierCharges: number[] = [];
 
     for (const tier of ROUTINE_MILEAGE_TIERS) {
-      if (distance < tier.startMile) {
+      if (distanceMiles < tier.startMile) {
         break;
       }
 
-      const milesInTier = Math.min(distance, tier.endMile) - tier.startMile + 1;
+      const milesInTier =
+        Math.min(distanceMiles, tier.endMile) - tier.startMile + 1;
 
       if (milesInTier > 0) {
         const tierCharge = this.roundToTwo(milesInTier * tier.rate);
@@ -451,29 +625,69 @@ export class PricingService {
       }
     }
 
-    // NEW: Calculate dispatch fee for long-distance pickups
-    const { dispatchFee, distanceFromHQ } =
+    // Calculate dispatch fee
+    const { dispatchFee, distanceFromHQ, isBeyondFreeZone } =
       await this.distanceService.calculateDispatchFee(pickupLocation);
 
-    const subtotal = this.roundToTwo(
-      baseFare + totalMileageCharge + dispatchFee,
+    // Calculate wait time fee
+    const { waitTimeFee, billableMinutes, graceMinutes } =
+      this.calculateWaitTimeFee(vehicleType, waitTimeMinutes);
+
+    const fareSubtotal = this.roundToTwo(
+      baseFare +
+        totalMileageCharge +
+        dispatchFee +
+        waitTimeFee +
+        meetAndGreetFee +
+        childSeatFees +
+        boosterSeatFee +
+        additionalStopFee,
     );
 
     // Determine tier
-    let tier = 'TIER_1';
-    if (distance > 45.1) tier = 'TIER_5';
-    else if (distance > 30.1) tier = 'TIER_4';
-    else if (distance > 20.1) tier = 'TIER_3';
-    else if (distance > 10.0) tier = 'TIER_2';
+    let tierApplied = 'TIER_1';
+    if (distanceMiles > 45.1) tierApplied = 'TIER_5';
+    else if (distanceMiles > 30.1) tierApplied = 'TIER_4';
+    else if (distanceMiles > 20.1) tierApplied = 'TIER_3';
+    else if (distanceMiles > 10.0) tierApplied = 'TIER_2';
+
+    const serviceCharge = this.roundToTwo(fareSubtotal * GRATUITY_PERCENTAGE);
+    const adminFee = BOOKING_FEE;
+    const estimatedTotal = this.roundToTwo(
+      fareSubtotal +
+        serviceCharge +
+        adminFee +
+        afterHoursSurcharge +
+        holidaySurcharge,
+    );
 
     return {
-      tier,
       baseFare,
-      tier2Charge: tierCharges[0] || 0,
-      tier3Charge: tierCharges[1] || 0,
-      tier4Charge: tierCharges[2] || 0,
-      tier5Charge: tierCharges[3] || 0,
-      subtotal,
+      tierApplied,
+      distanceMiles,
+      serviceCharge,
+      adminFee,
+      bookingAdminFee: adminFee,
+      afterHoursSurcharge,
+      holidaySurcharge,
+      meetAndGreetFee,
+      childSeatFees,
+      boosterSeatFee,
+      additionalStops,
+      additionalStopFee,
+      dispatchFee,
+      distanceFromHQ,
+      isBeyondFreeZone,
+      waitTimeFee,
+      waitTimeMinutes,
+      billableWaitMinutes: billableMinutes,
+      waitTimeGraceMinutes: graceMinutes,
+      waitTimePerMinuteRate: WAIT_TIME_PER_MINUTE[vehicleType],
+      subtotal: fareSubtotal,
+      estimatedTotal,
+      vehicleType,
+      serviceType: 'POINT_TO_POINT',
+      rateType: 'ROUTINE_P2P',
     };
   }
 
@@ -622,12 +836,112 @@ export class PricingService {
    * Cruise/Leisure Fare - Now uses universal tier system
    * (No longer has special flat rate logic)
    */
+  /**
+   * Cruise/Pier Fare - Fixed rate pricing with pier surcharge
+   */
   private calculateCruiseFare(
-    distance: number,
     vehicleType: VehicleType,
-  ): TierCalculation {
-    // Use standard universal tiers (no PAE override for cruise)
-    return this.calculateTieredFare(distance, vehicleType, false);
+    distanceMiles: number,
+    pickupDate: string,
+    pickupTime: string,
+    addOns: PremiumAddOns,
+    pierPickup?: string, // NEW: pier ID if picking up from pier
+    pierDropoff?: string, // NEW: pier ID if dropping off at pier
+    isAirportInvolved?: boolean, // NEW: true if SEA is pickup or dropoff
+  ): PricingBreakdown {
+    console.log('🚢 calculateCruiseFare Parameters:', {
+      pierPickup,
+      'typeof pierPickup': typeof pierPickup,
+      pierDropoff,
+      'typeof pierDropoff': typeof pierDropoff,
+      isAirportInvolved,
+      distanceMiles,
+      vehicleType,
+    });
+    // Recommended fix:
+    const normalizedPier = pierPickup?.toUpperCase() as PierLocation;
+    const isPierPickup =
+      !!normalizedPier && PIER_LOCATIONS.includes(normalizedPier);
+
+    const isPierDropoff =
+      !!pierDropoff && PIER_LOCATIONS.includes(pierDropoff as PierLocation);
+
+    // Determine which base rate to use
+    let baseFare: number;
+    let rateType: string;
+
+    if (isAirportInvolved) {
+      // Airport ↔ Pier route
+      baseFare = AIRPORT_PIER_BASE_RATES[vehicleType];
+      rateType = 'AIRPORT_PIER';
+    } else if (distanceMiles <= LOCAL_PIER_MAX_DISTANCE) {
+      // Local pier route (under 5 miles)
+      baseFare = LOCAL_PIER_BASE_RATES[vehicleType];
+      rateType = 'LOCAL_PIER';
+    } else {
+      // Long-distance cruise (over 5 miles, no airport)
+      // Fall back to airport-pier rates
+      baseFare = AIRPORT_PIER_BASE_RATES[vehicleType];
+      rateType = 'CRUISE_EXTENDED';
+    }
+
+    // $25 surcharge ONLY for pickup FROM a pier
+    const pierSurcharge = isPierPickup ? PIER_PICKUP_SURCHARGE : 0;
+
+    // Add-ons
+    const { meetAndGreetFee, childSeatFees, boosterSeatFee } =
+      this.calculateAddOnFees(addOns);
+
+    // Subtotal
+    const subtotal = this.roundToTwo(
+      baseFare +
+        pierSurcharge +
+        meetAndGreetFee +
+        childSeatFees +
+        boosterSeatFee,
+    );
+
+    // Surcharges
+    const afterHoursSurcharge = this.isAfterHours(pickupTime)
+      ? AFTER_HOURS_SURCHARGE
+      : 0;
+    const holidaySurcharge = this.isHoliday(pickupDate) ? HOLIDAY_SURCHARGE : 0;
+
+    // Gratuity and booking fee
+    const serviceCharge = this.roundToTwo(subtotal * GRATUITY_PERCENTAGE);
+    const adminFee = BOOKING_FEE;
+
+    // Final total
+    const estimatedTotal = this.roundToTwo(
+      subtotal +
+        afterHoursSurcharge +
+        holidaySurcharge +
+        serviceCharge +
+        adminFee,
+    );
+
+    return {
+      baseFare,
+      tierApplied: rateType,
+      distanceMiles,
+      serviceCharge,
+      adminFee,
+      bookingAdminFee: adminFee,
+      afterHoursSurcharge,
+      holidaySurcharge,
+      meetAndGreetFee,
+      childSeatFees,
+      boosterSeatFee,
+      subtotal,
+      estimatedTotal,
+      vehicleType,
+      serviceType: 'CRUISE_LEISURE',
+      rateType,
+      // Pier-specific fields
+      pierSurcharge,
+      isPierPickup,
+      pierLocation: pierPickup || pierDropoff || undefined,
+    };
   }
 
   /**
@@ -696,6 +1010,33 @@ export class PricingService {
     };
   }
 
+  /**
+   * Calculate add-on fees (meet & greet, child seats, pet transport)
+   */
+  private calculateAddOnFees(addOns: PremiumAddOns): {
+    meetAndGreetFee: number;
+    childSeatFees: number;
+    boosterSeatFee: number;
+    petTransportFee: number;
+  } {
+    const meetAndGreetFee = addOns.meetAndGreet ? MEET_AND_GREET_FEE : 0;
+
+    const childSeatFees =
+      (addOns.childSeatRearFacing || 0) * CHILD_SEAT_FEE +
+      (addOns.childSeatForwardFacing || 0) * CHILD_SEAT_FEE;
+
+    const boosterSeatFee = (addOns.boosterSeat || 0) * BOOSTER_SEAT_FEE;
+
+    const petTransportFee = addOns.petTransport ? 25 : 0; // $25 for pet transport
+
+    return {
+      meetAndGreetFee,
+      childSeatFees,
+      boosterSeatFee,
+      petTransportFee,
+    };
+  }
+
   private async calculateFBOFare(
     pickupLocation: string,
     vehicleType: VehicleType,
@@ -730,7 +1071,12 @@ export class PricingService {
 
     // 4. Subtotal (includes dispatch fee)
     const subtotal = this.roundToTwo(
-      baseFare + overageCost + dispatchFee + meetAndGreetFee + childSeatFees + boosterSeatFee,
+      baseFare +
+        overageCost +
+        dispatchFee +
+        meetAndGreetFee +
+        childSeatFees +
+        boosterSeatFee,
     );
 
     // 5. Surcharges (after-hours, holidays)
@@ -777,16 +1123,27 @@ export class PricingService {
   }
 
   /**
+   * Check if pickup time is after hours (before 5 AM or after 10 PM)
+   */
+  private isAfterHours(pickupTime: string): boolean {
+    const hour = parseInt(pickupTime.split(':')[0], 10);
+    return hour < AFTER_HOURS_START || hour >= AFTER_HOURS_END;
+  }
+
+  /**
+   * Check if pickup date is a holiday
+   */
+  private isHoliday(pickupDate: string): boolean {
+    const date = new Date(pickupDate);
+    const monthDay = `${date.getMonth() + 1}-${date.getDate()}`;
+    return HOLIDAYS.includes(monthDay);
+  }
+
+  /**
    * After-Hours Surcharge (12 AM - 4 AM)
    */
   private calculateAfterHoursSurcharge(pickupTime: string): number {
-    if (!pickupTime) return 0;
-
-    const hour = parseInt(pickupTime.split(':')[0], 10);
-    if (hour >= AFTER_HOURS_START && hour < AFTER_HOURS_END) {
-      return AFTER_HOURS_SURCHARGE;
-    }
-    return 0;
+    return this.isAfterHours(pickupTime) ? AFTER_HOURS_SURCHARGE : 0;
   }
 
   /**
@@ -874,6 +1231,25 @@ export class PricingService {
     }
 
     throw new BadRequestException(`Invalid vehicle type: ${vehicleType}`);
+  }
+
+  /**
+   * Calculate wait time fee (applied after 15-minute grace period)
+   */
+  private calculateWaitTimeFee(
+    vehicleType: VehicleType,
+    waitTimeMinutes: number,
+  ): { waitTimeFee: number; billableMinutes: number; graceMinutes: number } {
+    const graceMinutes = WAIT_TIME_GRACE_MINUTES;
+    const billableMinutes = Math.max(0, waitTimeMinutes - graceMinutes);
+    const perMinuteRate = WAIT_TIME_PER_MINUTE[vehicleType];
+    const waitTimeFee = this.roundToTwo(billableMinutes * perMinuteRate);
+
+    return {
+      waitTimeFee,
+      billableMinutes,
+      graceMinutes,
+    };
   }
 
   /**

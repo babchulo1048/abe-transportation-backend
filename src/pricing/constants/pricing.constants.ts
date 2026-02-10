@@ -51,8 +51,8 @@ export const SERVICE_CHARGE_PERCENTAGE = 0.2; // 20%
 // SURCHARGES
 // ===========================================
 export const AFTER_HOURS_SURCHARGE = 12.0;
-export const AFTER_HOURS_START = 0; // 12:00 AM (midnight)
-export const AFTER_HOURS_END = 4; // 4:00 AM
+export const AFTER_HOURS_START = 5; // 5:00 AM - normal hours BEGIN
+export const AFTER_HOURS_END = 22; // 10:00 PM - normal hours END
 
 export const HOLIDAY_SURCHARGE = 20.0;
 export const HOLIDAYS = [
@@ -86,12 +86,12 @@ export const HOURLY_RATES: Record<VehicleType, number> = {
   [VehicleType.SEDAN]: 95.0, // Changed from $75
   [VehicleType.SUV]: 115.0, // Changed from $95
   [VehicleType.VAN_10]: 185.0, // Changed from $110
-  [VehicleType.VAN_14]: 210.0, // Changed from $125
+  [VehicleType.VAN_14]: 225.0, // Changed from $210
 };
 
 export const MINIMUM_HOURS = 3;
 export const DOWNTOWN_SEATTLE_CENTER = { lat: 47.6062, lng: -122.3321 };
-export const HOURLY_INCLUDED_RADIUS_MILES = 30.0; // Changed from 20
+export const HOURLY_INCLUDED_RADIUS_MILES = 20.0; // Changed from 20
 export const HOURLY_OVERAGE_RATE = 4.0; // New: $4/mile outside radius
 
 // ===========================================
@@ -189,7 +189,7 @@ export const EVENT_SPLIT_BASE_RATES: Record<VehicleType, number> = {
   SEDAN: 95.0,
   SUV: 115.0,
   VAN_10: 185.0,
-  VAN_14: 210.0,
+  VAN_14: 225.0,
 };
 
 // Event Premiums (added to Leg 2 ONLY - pickup)
@@ -219,3 +219,83 @@ export const FBO_PER_MILE_RATE = 4.5;
 export const HEADQUARTERS_ZIP = '98101';
 export const FREE_DISPATCH_RADIUS_MILES = 30.0;
 export const DISPATCH_FEE_PER_MILE = 4.0;
+
+// ===========================================
+// WAIT TIME RATES (HOURLY SERVICE)
+// ===========================================
+// WAIT TIME BILLING (POINT-TO-POINT)
+// ===========================================
+export const WAIT_TIME_GRACE_MINUTES = 15; // Free waiting period
+
+export const WAIT_TIME_PER_MINUTE: Record<VehicleType, number> = {
+  [VehicleType.SEDAN]: 1.25, // $/minute after grace
+  [VehicleType.SUV]: 1.5, // $/minute after grace
+  [VehicleType.VAN_10]: 1.75, // $/minute after grace
+  [VehicleType.VAN_14]: 1.75, // $/minute after grace
+};
+
+// WAIT TIME RATES (HOURLY SERVICE)
+// Applied when hourly booking exceeds booked hours
+export const HOURLY_WAIT_TIME_RATES: Record<VehicleType, number> = {
+  [VehicleType.SEDAN]: 1.25, // $/minute
+  [VehicleType.SUV]: 1.5, // $/minute
+  [VehicleType.VAN_10]: 1.75, // $/minute
+  [VehicleType.VAN_14]: 1.75, // $/minute
+};
+
+// ===========================================
+// PIER / CRUISE TERMINAL PRICING
+// ===========================================
+
+// Recognized Pier Locations
+export const PIER_LOCATIONS = ['PIER_66', 'PIER_91', 'PIER_69'] as const;
+export type PierLocation = (typeof PIER_LOCATIONS)[number];
+
+// Pier Pickup Surcharge (congestion/staging fee)
+export const PIER_PICKUP_SURCHARGE = 25.0;
+
+// Maximum distance for local pier rates (miles)
+export const LOCAL_PIER_MAX_DISTANCE = 5.0;
+
+// Local Pier Fixed Rates (Hotel ↔ Pier, under 5 miles)
+// These are BASE rates - surcharge added separately for pier pickups
+export const LOCAL_PIER_BASE_RATES: Record<VehicleType, number> = {
+  [VehicleType.SEDAN]: 75.0,
+  [VehicleType.SUV]: 100.0,
+  [VehicleType.VAN_10]: 150.0,
+  [VehicleType.VAN_14]: 175.0,
+};
+
+// Airport ↔ Pier Rates (SeaTac involved)
+// These are BASE rates - surcharge added separately for pier pickups
+export const AIRPORT_PIER_BASE_RATES: Record<VehicleType, number> = {
+  [VehicleType.SEDAN]: 95.0,
+  [VehicleType.SUV]: 115.0,
+  [VehicleType.VAN_10]: 225.0,
+  [VehicleType.VAN_14]: 275.0,
+};
+
+// Pier Location Details (for display and detection)
+export const PIER_DETAILS: Record<
+  string,
+  { name: string; address: string; instructions: string }
+> = {
+  PIER_66: {
+    name: 'Pier 66 (Bell Street Cruise Terminal)',
+    address: '2225 Alaskan Way, Seattle, WA 98121',
+    instructions:
+      'DUE TO EXTREME TERMINAL CONGESTION, YOUR CHAUFFEUR WILL BE STAGED IN THE DESIGNATED GROUND TRANSPORTATION AREA. PLEASE DO NOT NOTIFY YOUR DRIVER UNTIL YOU HAVE RETRIEVED ALL LUGGAGE AND ARE STANDING AT THE CURB.',
+  },
+  PIER_91: {
+    name: 'Pier 91 (Smith Cove Cruise Terminal)',
+    address: '2001 W Garfield St, Seattle, WA 98119',
+    instructions:
+      'DUE TO EXTREME TERMINAL CONGESTION, YOUR CHAUFFEUR WILL BE STAGED IN THE DESIGNATED GROUND TRANSPORTATION AREA. PLEASE DO NOT NOTIFY YOUR DRIVER UNTIL YOU HAVE RETRIEVED ALL LUGGAGE AND ARE STANDING AT THE CURB.',
+  },
+  PIER_69: {
+    name: 'Pier 69 (Victoria Clipper Terminal)',
+    address: '2701 Alaskan Way, Seattle, WA 98121',
+    instructions:
+      'YOUR DRIVER WILL MEET YOU AT THE DESIGNATED LOADING ZONE ON ALASKAN WAY.',
+  },
+};

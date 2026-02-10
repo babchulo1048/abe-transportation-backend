@@ -222,6 +222,41 @@
             </p>
           </div>
         {{/if}}
+        {{#if (eq serviceType 'CRUISE_LEISURE')}}
+          <div
+            style='background: #fff3cd; border-left: 4px solid #ffc107; padding: 20px; border-radius: 8px; margin: 20px 0;'
+          >
+            <h3 style='color: #856404; margin-top: 0;'>IMPORTANT PICKUP
+              INSTRUCTIONS</h3>
+
+            {{#if isPierPickup}}
+              {{#if (eq pierLocation 'PIER_69')}}
+                <p style='font-weight: bold; color: #856404;'>
+                  PIER 69 (VICTORIA CLIPPER): YOUR DRIVER WILL MEET YOU AT THE
+                  DESIGNATED LOADING ZONE ON ALASKAN WAY.
+                </p>
+              {{else}}
+                <p style='font-weight: bold; color: #856404;'>
+                  PIER 66 & PIER 91 PICKUPS: DUE TO EXTREME TERMINAL CONGESTION,
+                  YOUR CHAUFFEUR WILL BE STAGED IN THE DESIGNATED GROUND
+                  TRANSPORTATION AREA. PLEASE DO NOT NOTIFY YOUR DRIVER UNTIL
+                  YOU HAVE RETRIEVED ALL LUGGAGE AND ARE STANDING AT THE CURB.
+                  ONCE NOTIFIED, YOUR DRIVER WILL PULL TO THE LOADING ZONE
+                  IMMEDIATELY.
+                </p>
+              {{/if}}
+              <p style='color: #856404; font-weight: bold; margin-top: 12px;'>
+                ALL PIER PICKUPS INCLUDE A $25 CONGESTION FEE TO ENSURE PRIORITY
+                STAGING AND DEDICATED DRIVER WAIT TIME.
+              </p>
+            {{else}}
+              <p style='color: #856404;'>
+                Your chauffeur will drop you off at the cruise terminal
+                entrance. Please have your boarding documents ready.
+              </p>
+            {{/if}}
+          </div>
+        {{/if}}
         <div class='detail-row'>
           <span class='label'>Service Type:</span>
           <span class='value'>{{bookingType}}</span>

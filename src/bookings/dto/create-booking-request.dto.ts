@@ -82,6 +82,15 @@ export class CreateBookingRequestDto {
   @IsString()
   cruiseTerminal?: string; // Pier 66, Pier 91
 
+  // Pier/Cruise specific locations
+  @IsOptional()
+  @IsString()
+  pierPickup?: string;
+
+  @IsOptional()
+  @IsString()
+  pierDropoff?: string;
+
   // Vehicle selection
   @IsString()
   vehicleType: string; // 'SEDAN', 'SUV', 'VAN'
@@ -206,4 +215,17 @@ export class CreateBookingRequestDto {
   @IsOptional()
   @IsString()
   returnTime?: string; // HH:MM
+
+  @IsOptional()
+  @IsEmail()
+  secondaryEmail?: string; // CC for travel arranger / exec assistant
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(5)
+  countryCode?: string; // e.g., "+1", "+44"
+
+  @IsOptional()
+  @IsBoolean()
+  whatsappEnabled?: boolean;
 }

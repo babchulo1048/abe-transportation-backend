@@ -21,6 +21,31 @@ export class AuthController {
   constructor(private authService: AuthService) {}
 
   @Public()
+  @Post('send-otp')
+  @HttpCode(HttpStatus.OK)
+  async sendOtp(@Body() body: { phone: string; countryCode?: string }) {
+    return this.authService.sendOtp(body.phone, body.countryCode);
+  }
+
+  @Public()
+  @Post('verify-otp')
+  @HttpCode(HttpStatus.OK)
+  async verifyOtp(
+    @Body() body: { phone: string; otpCode: string; countryCode?: string },
+    @Req() req: Request,
+  ) {
+    const ipAddress = req.ip;
+    const userAgent = req.headers['user-agent'];
+    return this.authService.verifyOtp(
+      body.phone,
+      body.otpCode,
+      body.countryCode,
+      ipAddress,
+      userAgent,
+    );
+  }
+
+  @Public()
   @Post('register')
   async register(@Body() dto: RegisterDto) {
     return this.authService.register(dto);

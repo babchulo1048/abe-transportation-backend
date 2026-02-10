@@ -25,6 +25,13 @@ export class PricingController {
   // }
   @Post('calculate-quote')
   async calculateQuote(@Body() dto: CalculateQuoteDto) {
+    console.log('📥 Controller Received DTO:', {
+      serviceType: dto.serviceType,
+      pierPickup: dto.pierPickup,
+      pierDropoff: dto.pierDropoff,
+      pierPickupValue: dto.pierPickup,
+      pierPickupType: typeof dto.pierPickup,
+    });
     // Handle Event Split service type
     if (
       dto.serviceType === 'SPECIAL_EVENT_SPLIT' &&
@@ -39,6 +46,7 @@ export class PricingController {
         pickupTime: dto.pickupTime,
         returnDate: dto.returnDate,
         returnTime: dto.returnTime,
+        waitTimeMinutes: dto.waitTimeMinutes,
         meetAndGreet: dto.meetAndGreet,
         childSeatRearFacing: dto.childSeatRearFacing,
         childSeatForwardFacing: dto.childSeatForwardFacing,
@@ -83,6 +91,9 @@ export class PricingController {
       hours: dto.hours,
       stops: dto.stops,
       pickupLocation: dto.pickupLocation,
+      waitTimeMinutes: dto.waitTimeMinutes,
+      pierPickup: dto.pierPickup, // ✅ ADD THIS
+      pierDropoff: dto.pierDropoff, // ✅ ADD THIS
     });
   }
 
