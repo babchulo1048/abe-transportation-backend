@@ -76,6 +76,8 @@ model User {
   secondaryEmail String?                    // ✅ ADD THIS - CC email for notifications
   emailVerified Boolean   @default(false)
   name          String
+  firstName     String                    
+  lastName      String                    
   phone         String?
   countryCode   String    @default("+1")
   whatsappEnabled Boolean @default(false)

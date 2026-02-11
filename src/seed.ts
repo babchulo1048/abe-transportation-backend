@@ -19,6 +19,8 @@ async function main() {
     create: {
       email: 'admin@luxurytransport.com',
       name: 'System Admin',
+      firstName: 'System',
+      lastName: 'Admin',
       phone: '+1234567890',
       role: UserRole.ADMIN,
       emailVerified: true,
@@ -46,6 +48,8 @@ async function main() {
     create: {
       email: 'supervisor@luxurytransport.com',
       name: 'Fleet Supervisor',
+      firstName: 'Fleet',
+      lastName: 'Supervisor',
       phone: '+1234567891',
       role: UserRole.SUPERVISOR,
       emailVerified: true,
@@ -69,21 +73,26 @@ async function main() {
 
   const drivers = [
     {
-      // TEST DRIVER - Uses test EMAIL for email notifications
       email: 'eyoeldemis1048@gmail.com',
       name: 'Test Driver',
+      firstName: 'Test',
+      lastName: 'Driver',
       phone: '+1234567801',
       license: 'DL-TEST-2024',
     },
     {
       email: 'driver2@luxurytransport.com',
       name: 'Jane Driver',
+      firstName: 'Jane',
+      lastName: 'Driver',
       phone: '+1234567802',
       license: 'DL-002-2024',
     },
     {
       email: 'driver3@luxurytransport.com',
       name: 'Mike Driver',
+      firstName: 'Mike',
+      lastName: 'Driver',
       phone: '+1234567803',
       license: 'DL-003-2024',
     },
@@ -96,6 +105,8 @@ async function main() {
       create: {
         email: d.email,
         name: d.name,
+        firstName: d.firstName,
+        lastName: d.lastName,
         phone: d.phone,
         role: UserRole.DRIVER,
         emailVerified: true,
@@ -128,15 +139,24 @@ async function main() {
 
   const customers = [
     {
-      // TEST CUSTOMER - Uses test PHONE for SMS notifications
       email: 'customer1@example.com',
       name: 'Test Customer',
+      firstName: 'Test',
+      lastName: 'Customer',
       phone: '+251934931069',
     },
-    { email: 'customer2@example.com', name: 'Bob Smith', phone: '+1234567902' },
+    {
+      email: 'customer2@example.com',
+      name: 'Bob Smith',
+      firstName: 'Bob',
+      lastName: 'Smith',
+      phone: '+1234567902',
+    },
     {
       email: 'customer3@example.com',
       name: 'Carol Williams',
+      firstName: 'Carol',
+      lastName: 'Williams',
       phone: '+1234567903',
     },
   ];
@@ -148,6 +168,8 @@ async function main() {
       create: {
         email: c.email,
         name: c.name,
+        firstName: c.firstName,
+        lastName: c.lastName,
         phone: c.phone,
         role: UserRole.CUSTOMER,
         emailVerified: true,
@@ -173,10 +195,10 @@ async function main() {
   if (!existingPricing) {
     const pricing = await prisma.pricingSettings.create({
       data: {
-        baseFare: 50.0, // Base fare for airport transfers
-        perMileRate: 3.5, // Cost per mile
-        hourlyRate: 75.0, // Cost per hour for charter
-        minimumHours: 2, // Minimum hours for hourly charter
+        baseFare: 50.0,
+        perMileRate: 3.5,
+        hourlyRate: 75.0,
+        minimumHours: 2,
       },
     });
     console.log(
@@ -186,43 +208,9 @@ async function main() {
     console.log(`   ⏭️  Pricing already exists, skipping...`);
   }
 
-  // ============================================
-  // SUMMARY
-  // ============================================
   console.log('\n========================================');
   console.log('🎉 Database seeding completed!');
   console.log('========================================\n');
-
-  console.log('📋 LOGIN CREDENTIALS:');
-  console.log('────────────────────────────────────────');
-  console.log('Admin:');
-  console.log('  Email:    admin@luxurytransport.com');
-  console.log('  Password: Admin123!@#');
-  console.log('');
-  console.log('Supervisor:');
-  console.log('  Email:    supervisor@luxurytransport.com');
-  console.log('  Password: Super123!@#');
-  console.log('');
-  console.log('Drivers:');
-  console.log(
-    '  Email:    eyoeldemis1048@gmail.com (TEST - receives SMS/Email)',
-  );
-  console.log('  Email:    driver2@luxurytransport.com');
-  console.log('  Email:    driver3@luxurytransport.com');
-  console.log('  Password: Driver123!@#');
-  console.log('');
-  console.log('Customers:');
-  console.log(
-    '  Email:    customer1@example.com (TEST - receives SMS on +251934931069)',
-  );
-  console.log('  Email:    customer2@example.com');
-  console.log('  Email:    customer3@example.com');
-  console.log('  Password: Customer123!@#');
-  console.log('────────────────────────────────────────');
-  console.log('');
-  console.log('⚠️  IMPORTANT: Add vehicles manually via Dashboard');
-  console.log('   (Vehicles have images that need to be uploaded)');
-  console.log('────────────────────────────────────────\n');
 }
 
 main()

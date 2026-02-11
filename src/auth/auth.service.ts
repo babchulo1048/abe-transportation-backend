@@ -47,7 +47,9 @@ export class AuthService {
       data: {
         email: dto.email,
         secondaryEmail: dto.secondaryEmail, // ✅ ADD THIS
-        name: `${dto.firstName} ${dto.lastName}`,
+        name: `${dto.firstName} ${dto.lastName}`, // ✅ Keep for compatibility
+        firstName: dto.firstName, // ✅ ADD THIS
+        lastName: dto.lastName, // ✅ ADD THIS
         phone: dto.phone,
         countryCode: dto.countryCode || '+1',
         whatsappEnabled: dto.whatsappEnabled || false,
@@ -66,6 +68,8 @@ export class AuthService {
         email: true,
         secondaryEmail: true,
         name: true,
+        firstName: true, // ✅ ADD THIS
+        lastName: true, // ✅ ADD THIS
         phone: true,
         countryCode: true,
         whatsappEnabled: true,
@@ -134,7 +138,13 @@ export class AuthService {
       user: {
         id: user.id,
         email: user.email,
+        secondaryEmail: user.secondaryEmail,
         name: user.name,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        phone: user.phone,
+        countryCode: user.countryCode,
+        whatsappEnabled: user.whatsappEnabled,
         role: user.role,
       },
     };
@@ -178,6 +188,11 @@ export class AuthService {
         id: session.user.id,
         email: session.user.email,
         name: session.user.name,
+        firstName: session.user.firstName, // ✅ Easy to return now
+        lastName: session.user.lastName, // ✅ Easy to return now
+        phone: session.user.phone,
+        countryCode: session.user.countryCode,
+        whatsappEnabled: session.user.whatsappEnabled,
         role: session.user.role,
       },
     };
@@ -351,7 +366,13 @@ export class AuthService {
       user: {
         id: user.id,
         email: user.email,
+        secondaryEmail: user.secondaryEmail,
         name: user.name,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        phone: user.phone,
+        countryCode: user.countryCode,
+        whatsappEnabled: user.whatsappEnabled,
         role: user.role,
       },
     };

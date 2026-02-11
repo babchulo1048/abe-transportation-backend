@@ -596,11 +596,18 @@ export class DriversService {
 
     // 5. Create user and driver profile in transaction
     const result = await this.prisma.$transaction(async (tx) => {
+      // Split name into firstName and lastName
+      const nameParts = name.trim().split(' ');
+      const firstName = nameParts[0];
+      const lastName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : nameParts[0];
+
       // Create user with DRIVER role
       const user = await tx.user.create({
         data: {
           email,
           name,
+          firstName,
+          lastName,
           phone,
           role: UserRole.DRIVER,
           emailVerified: true,
