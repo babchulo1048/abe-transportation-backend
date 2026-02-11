@@ -7,6 +7,7 @@ import {
   IsOptional,
   IsEnum,
   IsBoolean,
+  ValidateIf,
 } from 'class-validator';
 import { UserRole } from '@prisma/client';
 
@@ -26,7 +27,8 @@ export class RegisterDto {
 
   @IsOptional()
   @IsEmail({}, { message: 'Invalid secondary email format' })
-  secondaryEmail?: string; // ✅ ADD THIS
+  @ValidateIf((o) => o.secondaryEmail && o.secondaryEmail.trim() !== '')
+  secondaryEmail?: string;
 
   @IsString()
   @MinLength(7, { message: 'Phone number must be at least 7 digits' })
