@@ -29,7 +29,7 @@ export class RegisterDto {
   secondaryEmail?: string; // ✅ ADD THIS
 
   @IsString()
-  @MinLength(10, { message: 'Phone number must be at least 10 digits' })
+  @MinLength(7, { message: 'Phone number must be at least 7 digits' })
   @MaxLength(20)
   phone: string;
 
