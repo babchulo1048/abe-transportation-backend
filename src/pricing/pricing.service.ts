@@ -9,8 +9,8 @@ import {
   ADMIN_FEE,
   SERVICE_CHARGE_PERCENTAGE,
   AFTER_HOURS_SURCHARGE,
-  AFTER_HOURS_START,
-  AFTER_HOURS_END,
+  LATE_NIGHT_START, // 🆕 CHANGED
+  LATE_NIGHT_END, // 🆕 CHANGED
   HOLIDAY_SURCHARGE,
   HOLIDAYS,
   MEET_AND_GREET_FEE,
@@ -1127,7 +1127,7 @@ ${HOURLY_INCLUDED_RADIUS_MILES}-mile radius of Seattle. `;
    */
   private isAfterHours(pickupTime: string): boolean {
     const hour = parseInt(pickupTime.split(':')[0], 10);
-    return hour < AFTER_HOURS_START || hour >= AFTER_HOURS_END;
+    return hour >= LATE_NIGHT_START && hour < LATE_NIGHT_END;
   }
 
   /**

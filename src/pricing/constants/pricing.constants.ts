@@ -50,9 +50,10 @@ export const SERVICE_CHARGE_PERCENTAGE = 0.2; // 20%
 // ===========================================
 // SURCHARGES
 // ===========================================
+// Late Night Surcharge: 12:00 AM - 4:00 AM ONLY
 export const AFTER_HOURS_SURCHARGE = 12.0;
-export const AFTER_HOURS_START = 5; // 5:00 AM - normal hours BEGIN
-export const AFTER_HOURS_END = 22; // 10:00 PM - normal hours END
+export const LATE_NIGHT_START = 0; // 12:00 AM (midnight)
+export const LATE_NIGHT_END = 4; // 4:00 AM
 
 export const HOLIDAY_SURCHARGE = 20.0;
 export const HOLIDAYS = [
