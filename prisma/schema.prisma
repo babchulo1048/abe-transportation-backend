@@ -39,6 +39,7 @@ enum VehicleType {
 
 enum BookingStatus {
   PENDING_REVIEW        // Initial submission
+  PENDING_ADMIN_APPROVAL
   QUOTE_SENT           // Admin sent quote to customer
   QUOTE_APPROVED       // Customer approved quote
   PAYMENT_RECEIVED     // Payment completed
@@ -293,6 +294,14 @@ model Booking {
   user    User?           @relation(fields: [userId], references: [id])
   driver  DriverProfile?  @relation(fields: [driverId], references: [id])
   vehicle Vehicle?        @relation(fields: [vehicleId], references: [id])
+
+    // 🆕 Admin Approval Fields
+  requiresAdminApproval Boolean @default(false)
+  approvedBy           String?
+  approvedAt           DateTime?
+  rejectedBy           String?
+  rejectedAt           DateTime?
+  rejectionReason      String?
 
   @@index([userId])
   @@index([driverId])

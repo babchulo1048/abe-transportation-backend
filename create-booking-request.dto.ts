@@ -19,6 +19,8 @@ export enum ServiceType {
   CRUISE_LEISURE = 'CRUISE_LEISURE',
   SPECIAL_EVENTS = 'SPECIAL_EVENTS',
   AS_DIRECTED_HOURLY = 'AS_DIRECTED_HOURLY',
+  PRIVATE_AVIATION = 'PRIVATE_AVIATION', // Added
+  FBO = 'FBO', // Added
 }
 
 export class CreateBookingRequestDto {
