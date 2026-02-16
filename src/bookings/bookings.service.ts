@@ -17,6 +17,7 @@ import {
   BookingStatus,
   DriverStatus,
   VehicleStatus,
+  ServiceType,
 } from '@prisma/client';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PaymentsService } from '../payments/payments.service';
@@ -29,6 +30,12 @@ import {
   validateCapacity,
   getVehicleDisplayName,
 } from '../common/constants/vehicle-capacity.constants';
+import { DistanceService } from '../pricing/distance.service';
+import { Booking } from '@prisma/client';
+import {
+  FBO_PREMIUM_AIRPORTS,
+  PAE_AIRPORTS,
+} from '../pricing/constants/pricing.constants';
 
 @Injectable()
 export class BookingsService {
@@ -37,10 +44,20 @@ export class BookingsService {
   constructor(
     private prisma: PrismaService,
     private pricingService: PricingService,
+    private distanceService: DistanceService,
     private notificationsService: NotificationsService,
     @Inject(forwardRef(() => PaymentsService))
     private paymentsService: PaymentsService,
   ) {}
+
+  private async isLongDistanceBooking(
+    pickupLocation: string,
+  ): Promise<boolean> {
+    // Check if pickup is >30 miles from HQ (98101)
+    const distanceFromHQ =
+      await this.distanceService.getDistanceFromHQ(pickupLocation);
+    return distanceFromHQ > 30;
+  }
 
   async createBookingRequest(createBookingDto: CreateBookingRequestDto) {
     // 1. Calculate pricing breakdown
@@ -153,6 +170,22 @@ export class BookingsService {
       }
     }
 
+    // ✅ CORRECT - check if FBO airport code
+    const isFBOBooking =
+      createBookingDto.airportCode &&
+      (FBO_PREMIUM_AIRPORTS.includes(createBookingDto.airportCode) ||
+        PAE_AIRPORTS.includes(createBookingDto.airportCode));
+
+    // Call the helper function to check distance
+    const isLongDistance = await this.isLongDistanceBooking(
+      createBookingDto.pickupLocation,
+    );
+
+    let status: BookingStatus = BookingStatus.PENDING_REVIEW; // ✅ Can be anyBookingStatus;
+
+    if (isFBOBooking || isLongDistance) {
+      status = BookingStatus.PENDING_ADMIN_APPROVAL;
+    }
     // 3. Create booking with PENDING_REVIEW status
     const booking = await this.prisma.booking.create({
       data: {
@@ -178,9 +211,9 @@ export class BookingsService {
             }
           : {}),
 
-        serviceType: createBookingDto.serviceType,
+        serviceType: createBookingDto.serviceType as ServiceType,
         vehicleType: createBookingDto.vehicleType || 'SEDAN', // Save vehicle type
-        bookingStatus: 'PENDING_REVIEW',
+        bookingStatus: status,
         baseFare: pricingBreakdown.baseFare,
         bookingAdminFee: pricingBreakdown.bookingAdminFee,
         serviceCharge: pricingBreakdown.serviceCharge,
@@ -281,7 +314,7 @@ export class BookingsService {
           dropoffAddress: createBookingDto.pickupLocation,
           pickupDateTime: returnDateTime,
 
-          serviceType: createBookingDto.serviceType,
+          serviceType: createBookingDto.serviceType as ServiceType,
           vehicleType: createBookingDto.vehicleType || 'SEDAN',
           passengerCount: createBookingDto.passengerCount,
           luggageCount: createBookingDto.luggageCount,
@@ -550,7 +583,7 @@ export class BookingsService {
 
     // ✅ Auto-update driver and vehicle status when booking is completed or cancelled
     // Check both 'status' and 'bookingStatus' fields (DTO supports both)
-    const newStatus = updateBookingDto.bookingStatus || updateBookingDto.status;
+    const newStatus = updateBookingDto.bookingStatus;
 
     if (
       newStatus === BookingStatus.COMPLETED ||
@@ -1215,5 +1248,62 @@ export class BookingsService {
         error.message,
       );
     }
+  }
+
+  // 🆕 Approve FBO/Long-Distance booking
+  async approveFBOBooking(id: string, userId: string): Promise<Booking> {
+    const booking = await this.findOne(id, userId, UserRole.ADMIN);
+
+    if (booking.bookingStatus !== BookingStatus.PENDING_ADMIN_APPROVAL) {
+      throw new BadRequestException('Booking is not pending admin approval');
+    }
+
+    return this.prisma.booking.update({
+      where: { id },
+      data: {
+        bookingStatus: BookingStatus.PENDING_REVIEW,
+        approvedBy: userId,
+        approvedAt: new Date(),
+      },
+    });
+  }
+
+  // 🆕 Reject FBO/Long-Distance booking
+  async rejectFBOBooking(
+    id: string,
+    userId: string,
+    reason?: string,
+  ): Promise<Booking> {
+    const booking = await this.findOne(id, userId, UserRole.ADMIN);
+
+    if (booking.bookingStatus !== BookingStatus.PENDING_ADMIN_APPROVAL) {
+      throw new BadRequestException('Booking is not pending admin approval');
+    }
+
+    return this.prisma.booking.update({
+      where: { id },
+      data: {
+        bookingStatus: BookingStatus.REJECTED,
+        rejectedBy: userId,
+        rejectedAt: new Date(),
+        rejectionReason: reason,
+      },
+    });
+  }
+
+  // 🆕 Get all bookings needing admin approval
+  async findNeedingApproval(): Promise<Booking[]> {
+    return this.prisma.booking.findMany({
+      where: {
+        bookingStatus: BookingStatus.PENDING_ADMIN_APPROVAL,
+      },
+      orderBy: { createdAt: 'asc' },
+      include: {
+        user: true,
+        vehicle: true,
+        driver: true,
+        stops: true,
+      },
+    });
   }
 }

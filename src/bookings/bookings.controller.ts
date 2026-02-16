@@ -7,18 +7,22 @@ import {
   Body,
   Param,
   Query,
+  UseGuards,
+  Req,
   ParseIntPipe,
 } from '@nestjs/common';
 import { BookingsService } from './bookings.service';
-import { CreateBookingDto } from './dto/create-booking.dto';
 import { UpdateBookingDto } from './dto/update-booking.dto';
 import { AssignDriverDto } from './dto/assign-driver.dto';
-import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Public } from '../auth/guards/public.decorator';
 import { UserRole } from '@prisma/client';
 import type { UserPayload } from '../common/types/user-payload.type';
 import { CreateBookingRequestDto } from './dto/create-booking-request.dto';
+import { BetterAuthGuard } from '../auth/guards/better-auth.guard';
+
+import { RolesGuard } from '../auth/guards/roles.guard'; // 🆕 ADD
+import { Roles } from '../auth/decorators/roles.decorator'; // 🆕 ADD (if not already imported)
 
 @Controller('bookings')
 export class BookingsController {
@@ -39,6 +43,13 @@ export class BookingsController {
     @Query('limit', new ParseIntPipe({ optional: true })) limit?: number,
   ) {
     return this.bookingsService.findAll(user.id, user.role, page, limit);
+  }
+
+  // 🆕 Get bookings needing admin approval
+  @Get('pending-admin-approval')
+  @Roles(UserRole.ADMIN)
+  async getPendingAdminApproval() {
+    return this.bookingsService.findNeedingApproval();
   }
 
   @Get(':id')
@@ -81,7 +92,6 @@ export class BookingsController {
     return this.bookingsService.cancelBooking(id);
   }
 
-
   // NEW ENDPOINT: Admin sends quote to customer
   @Post(':id/send-quote')
   @Roles(UserRole.ADMIN, UserRole.ADMIN)
@@ -110,5 +120,23 @@ export class BookingsController {
   @Roles(UserRole.ADMIN, UserRole.ADMIN)
   async getBookingsByStatus(@Param('status') status: string) {
     return this.bookingsService.findByStatus(status);
+  }
+
+  // 🆕 Approve FBO booking
+  @Patch(':id/approve-fbo')
+  @Roles(UserRole.ADMIN)
+  async approveFBOBooking(@Param('id') id: string, @Req() req) {
+    return this.bookingsService.approveFBOBooking(id, req.user.id);
+  }
+
+  // 🆕 Reject FBO booking
+  @Patch(':id/reject-fbo')
+  @Roles(UserRole.ADMIN)
+  async rejectFBOBooking(
+    @Param('id') id: string,
+    @Body('reason') reason: string,
+    @Req() req,
+  ) {
+    return this.bookingsService.rejectFBOBooking(id, req.user.id, reason);
   }
 }
