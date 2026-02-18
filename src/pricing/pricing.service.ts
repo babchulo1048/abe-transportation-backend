@@ -5,7 +5,7 @@ import {
   PAE_BASE_RATES,
   MILEAGE_TIERS,
   LONG_DISTANCE_THRESHOLD,
-  LONG_DISTANCE_RATE,
+  LONG_DISTANCE_RATES,
   ADMIN_FEE,
   SERVICE_CHARGE_PERCENTAGE,
   AFTER_HOURS_SURCHARGE,
@@ -372,13 +372,14 @@ ${HOURLY_INCLUDED_RADIUS_MILES}-mile radius of Seattle. `;
     // LONG-DISTANCE OVERRIDE (65.1+ miles)
     // Bypasses all tiers, uses flat $5.00/mile from mile 1
     if (distance >= LONG_DISTANCE_THRESHOLD) {
-      const subtotal = this.roundToTwo(distance * LONG_DISTANCE_RATE);
+      const longDistanceRate = LONG_DISTANCE_RATES[vehicleType];
+      const subtotal = this.roundToTwo(distance * longDistanceRate);
       return {
         tier: 'TIER_LONG_DISTANCE',
-        baseFare: 0, // Not used in long-distance
+        baseFare: 0,
         tier2Charge: 0,
         tier3Charge: 0,
-        tier4Charge: subtotal, // Store total in tier4 for compatibility
+        tier4Charge: subtotal,
         subtotal,
       };
     }
@@ -481,8 +482,8 @@ ${HOURLY_INCLUDED_RADIUS_MILES}-mile radius of Seattle. `;
 
     // LONG-DISTANCE OVERRIDE (65.1+ miles)
     if (distanceMiles >= LONG_DISTANCE_THRESHOLD) {
-      const baseFare = this.roundToTwo(distanceMiles * LONG_DISTANCE_RATE);
-
+      const longDistanceRate = LONG_DISTANCE_RATES[vehicleType]; // ✅ Get vehicle-specific rate
+      const baseFare = this.roundToTwo(distanceMiles * longDistanceRate);
       // Calculate dispatch fee
       const { dispatchFee, distanceFromHQ, isBeyondFreeZone } =
         await this.distanceService.calculateDispatchFee(pickupLocation);
@@ -542,7 +543,8 @@ ${HOURLY_INCLUDED_RADIUS_MILES}-mile radius of Seattle. `;
     }
 
     // Get ROUTINE base rate
-    const baseFare = ROUTINE_BASE_RATES[vehicleType];
+    // const baseFare = ROUTINE_BASE_RATES[vehicleType];
+    const baseFare = STANDARD_BASE_RATES[vehicleType];
 
     // SHORT TRIP (0-10 miles): Base fare only
     if (distanceMiles <= 10.0) {
@@ -1268,7 +1270,7 @@ ${HOURLY_INCLUDED_RADIUS_MILES}-mile radius of Seattle. `;
       // Universal Basic Crate System
       mileageTiers: MILEAGE_TIERS,
       longDistanceThreshold: LONG_DISTANCE_THRESHOLD,
-      longDistanceRate: LONG_DISTANCE_RATE,
+      longDistanceRates: LONG_DISTANCE_RATES,
 
       // Base rates
       standardBaseRates: STANDARD_BASE_RATES,

@@ -39,8 +39,13 @@ export const MILEAGE_TIERS = [
 
 // Long-Distance Flat Rate (65.1+ miles)
 export const LONG_DISTANCE_THRESHOLD = 65.1;
-export const LONG_DISTANCE_RATE = 5.0; // Universal $5.00/mile (from mile 1)
-
+// export const LONG_DISTANCE_RATE = 5.0; // Universal $5.00/mile (from mile 1)
+export const LONG_DISTANCE_RATES: Record<VehicleType, number> = {
+  [VehicleType.SEDAN]: 4.5, // $4.50/mile from mile 1
+  [VehicleType.SUV]: 5.0, // $5.00/mile from mile 1
+  [VehicleType.VAN_10]: 7.0, // $7.00/mile from mile 1
+  [VehicleType.VAN_14]: 8.0, // $8.00/mile from mile 1
+};
 // ===========================================
 // MANDATORY FEES
 // ===========================================
