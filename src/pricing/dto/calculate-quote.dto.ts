@@ -95,6 +95,10 @@ export class CalculateQuoteDto {
 
   @IsOptional()
   @IsString()
+  dropoffLocation?: string;
+
+  @IsOptional()
+  @IsString()
   returnDate?: string; // YYYY-MM-DD
 
   @IsOptional()

@@ -120,6 +120,7 @@ export class PricingService {
       case 'POINT_TO_POINT':
         return await this.calculateRoutinePointToPointFare(
           input.pickupLocation || '',
+          input.dropoffLocation || '',
           vehicleType,
           input.distance,
           input.pickupDate,
@@ -448,6 +449,7 @@ ${HOURLY_INCLUDED_RADIUS_MILES}-mile radius of Seattle. `;
    */
   private async calculateRoutinePointToPointFare(
     pickupLocation: string,
+    dropoffLocation: string,
     vehicleType: VehicleType,
     distanceMiles: number,
     pickupDate: string,
@@ -542,9 +544,16 @@ ${HOURLY_INCLUDED_RADIUS_MILES}-mile radius of Seattle. `;
       };
     }
 
-    // Get ROUTINE base rate
-    // const baseFare = ROUTINE_BASE_RATES[vehicleType];
-    const baseFare = STANDARD_BASE_RATES[vehicleType];
+    // Check for PAE override using existing isPAEAirport method
+    const isPaeTrip = this.isPAEAirport(
+      undefined, // No explicit airport code for POINT_TO_POINT
+      pickupLocation,
+      dropoffLocation,
+    );
+
+    const baseFare = isPaeTrip
+      ? PAE_BASE_RATES[vehicleType]
+      : STANDARD_BASE_RATES[vehicleType];
 
     // SHORT TRIP (0-10 miles): Base fare only
     if (distanceMiles <= 10.0) {
