@@ -15,6 +15,11 @@ enum UserRole {
   CUSTOMER
 }
 
+enum TripDirection {
+  ARRIVAL
+  DEPARTURE
+}
+
 enum DriverStatus {
   AVAILABLE
   ON_TRIP
@@ -206,6 +211,9 @@ model Booking {
   passengerCount     Int?
   luggageCount       Int?
   rateType           String?       // STANDARD or PAE
+
+  // Trip direction for airport transfers
+  tripDirection     TripDirection?
 
   // Assignment
   driverId           String?
