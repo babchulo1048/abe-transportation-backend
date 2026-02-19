@@ -15,8 +15,15 @@ import {
   MaxLength,
   IsDateString,
   IsIn,
+  ValidateIf,
+  IsNotEmpty,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+
+export enum TripDirection {
+  ARRIVAL = 'ARRIVAL', // Pick up FROM airport
+  DEPARTURE = 'DEPARTURE', // Drop off AT airport
+}
 
 export enum ServiceType {
   AIRPORT_TRANSFER = 'AIRPORT_TRANSFER',
@@ -46,6 +53,14 @@ export class CreateBookingRequestDto {
   @IsEnum(ServiceType)
   serviceType: ServiceType;
 
+  // Trip direction for airport transfers
+  @ValidateIf((o) => o.serviceType === ServiceType.AIRPORT_TRANSFER)
+  @IsEnum(TripDirection, {
+    message:
+      'Trip direction must be either ARRIVAL or DEPARTURE for airport transfers',
+  })
+  tripDirection?: TripDirection;
+
   // Contact information
   @IsString()
   firstName: string;
@@ -72,12 +87,18 @@ export class CreateBookingRequestDto {
   @IsString()
   pickupTime: string;
 
-  @IsOptional()
+  // Make flight number REQUIRED for airport transfers
+  @ValidateIf((o) => o.serviceType === ServiceType.AIRPORT_TRANSFER)
   @IsString()
+  @MaxLength(20)
+  @IsNotEmpty({ message: 'Flight number is required for airport transfers' })
   flightNumber?: string;
 
-  @IsOptional()
+  // Make airport code REQUIRED for airport transfers
+  @ValidateIf((o) => o.serviceType === ServiceType.AIRPORT_TRANSFER)
   @IsString()
+  @MaxLength(10)
+  @IsNotEmpty({ message: 'Airport code is required for airport transfers' })
   airportCode?: string; // SEA, PAE, BFI
 
   @IsOptional()

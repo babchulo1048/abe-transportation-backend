@@ -231,6 +231,11 @@ export class BookingsService {
 
         airportCode: createBookingDto.airportCode,
 
+        tripDirection: createBookingDto.tripDirection,
+
+        passengerCount: createBookingDto.passengerCount,
+        luggageCount: createBookingDto.luggageCount,
+
         // Commercial flight fields
         airlineCode: createBookingDto.airlineCode,
         flightNumber: createBookingDto.flightNumber,
