@@ -263,6 +263,8 @@ model Booking {
   airportType        String?    // 'commercial' | 'private' | 'regional'
   fboTerminal        String?    // Specific FBO ID
 
+  meetAndGreetPlaneside   Boolean  @default(false)
+
   // Commercial Flight Info
   airlineCode        String?
   flightNumber       String?
