@@ -247,6 +247,7 @@ export class BookingsService {
 
         // Private aviation fields
         tailNumber: createBookingDto.tailNumber,
+        meetAndGreetPlaneside: createBookingDto.meetAndGreetPlaneside || false,
         pilotContact: createBookingDto.pilotContact,
         // Pier/Cruise fields
         pierPickup: createBookingDto.pierPickup,

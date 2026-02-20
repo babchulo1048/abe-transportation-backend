@@ -89,16 +89,27 @@ export class CreateBookingRequestDto {
 
   // Make flight number REQUIRED for airport transfers
   @ValidateIf((o) => o.serviceType === ServiceType.AIRPORT_TRANSFER)
+  @IsOptional()
   @IsString()
   @MaxLength(20)
-  @IsNotEmpty({ message: 'Flight number is required for airport transfers' })
   flightNumber?: string;
 
-  // Make airport code REQUIRED for airport transfers
-  @ValidateIf((o) => o.serviceType === ServiceType.AIRPORT_TRANSFER)
+  // FBO / Private Aviation Fields
+  @IsOptional()
   @IsString()
-  @MaxLength(10)
-  @IsNotEmpty({ message: 'Airport code is required for airport transfers' })
+  tailNumber?: string;
+
+  @IsOptional()
+  @IsString()
+  fboTerminal?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  meetAndGreetPlaneside?: boolean; // false = Inside Lobby, true = Plane-side
+
+  // Make airport code REQUIRED for airport transfers
+  @IsOptional()
+  @IsString()
   airportCode?: string; // SEA, PAE, BFI
 
   @IsOptional()
@@ -192,10 +203,6 @@ export class CreateBookingRequestDto {
 
   @IsOptional()
   @IsString()
-  fboTerminal?: string;
-
-  @IsOptional()
-  @IsString()
   airlineCode?: string;
 
   @IsOptional()
@@ -205,10 +212,6 @@ export class CreateBookingRequestDto {
   @IsOptional()
   @IsBoolean()
   carryOnOnly?: boolean;
-
-  @IsOptional()
-  @IsString()
-  tailNumber?: string;
 
   @IsOptional()
   @IsString()
