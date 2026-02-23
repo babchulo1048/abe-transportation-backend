@@ -297,6 +297,17 @@ model Booking {
   pierDropoff      String?
   pierSurcharge    Decimal? @default(0) @db.Decimal(10, 2)
 
+    // Event Split specific fields
+  leg2Data          Json?         // Stores leg 2 pickup/dropoff/time info
+  venueId           String?       // Reference to venue (lumen-field, tmobile-park, etc.)
+  venueName         String?       // Display name of venue
+  meetingPoint      String?       // Post-event meeting point for chauffeur
+  leg1Price         Float?        // Price for drop-off leg
+  leg2Price         Float?        // Price for return leg (includes event premium)
+  eventPremium      Float?        // Event premium amount
+  leg1Distance      Float?        // Distance in miles for leg 1
+  leg2Distance      Float?        // Distance in miles for leg 2
+
   // Timestamps
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt

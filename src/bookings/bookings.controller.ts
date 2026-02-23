@@ -23,10 +23,15 @@ import { BetterAuthGuard } from '../auth/guards/better-auth.guard';
 
 import { RolesGuard } from '../auth/guards/roles.guard'; // 🆕 ADD
 import { Roles } from '../auth/decorators/roles.decorator'; // 🆕 ADD (if not already imported)
+import { CreateEventSplitBookingDto } from './dto/create-event-split-booking.dto';
+import { PricingService } from '../pricing/pricing.service';
 
 @Controller('bookings')
 export class BookingsController {
-  constructor(private readonly bookingsService: BookingsService) {}
+  constructor(
+    private readonly bookingsService: BookingsService,
+    private readonly pricingService: PricingService,
+  ) {}
 
   @Post('request')
   @Public() // Allow guest access
@@ -138,5 +143,71 @@ export class BookingsController {
     @Req() req,
   ) {
     return this.bookingsService.rejectFBOBooking(id, req.user.id, reason);
+  }
+
+  @Post('event-split/quote')
+  async getEventSplitQuote(@Body() dto: CreateEventSplitBookingDto) {
+    // Calculate distances using Google Maps API
+    const leg1Distance = await this.bookingsService.calculateDistance(
+      dto.leg1.pickup.address,
+      dto.leg1.dropoff.address,
+    );
+
+    const leg2Distance = await this.bookingsService.calculateDistance(
+      dto.leg2.pickup.address,
+      dto.leg2.dropoff.address,
+    );
+
+    // Get pricing breakdown
+    const pricing = this.pricingService.calculateEventSplitPrice(
+      leg1Distance,
+      leg2Distance,
+      dto.vehicleType,
+    );
+
+    // Get venue meeting point
+    const venue = this.pricingService.getVenueDetails(dto.venueId);
+
+    return {
+      success: true,
+      data: {
+        leg1: {
+          pickup: dto.leg1.pickup.address,
+          dropoff: dto.leg1.dropoff.address,
+          scheduledTime: dto.leg1.scheduledTime,
+          distance: leg1Distance,
+          price: pricing.leg1.total,
+        },
+        leg2: {
+          pickup: dto.leg2.pickup.address,
+          dropoff: dto.leg2.dropoff.address,
+          scheduledTime: dto.leg2.scheduledTime,
+          distance: leg2Distance,
+          basePrice: pricing.leg2.baseRate,
+          eventPremium: pricing.leg2.eventPremium,
+          overageCharge: pricing.leg2.overage,
+          price: pricing.leg2.total,
+          meetingPoint: venue?.meetingPoint || 'To be coordinated',
+        },
+        pricing: {
+          subtotal: pricing.subtotal,
+          gratuity: pricing.gratuity,
+          bookingFee: pricing.bookingFee,
+          total: pricing.grandTotal,
+        },
+        venue: venue,
+        disclaimers: [
+          'Event Premium included for return pickup',
+          'Please Note: This is an estimate only. The final amount may differ based on actual route, wait times, tolls, and any additional services',
+          'For stadium and concert pickups: Your chauffeur will meet you at the designated meeting point 2-3 blocks from the venue to avoid gridlock. You will receive a text 20 minutes before the event ends with exact location.',
+        ],
+      },
+    };
+  }
+
+  @Public()
+  @Post('event-split')
+  async createEventSplitBooking(@Body() dto: CreateEventSplitBookingDto) {
+    return this.bookingsService.createEventSplitBooking(dto);
   }
 }
