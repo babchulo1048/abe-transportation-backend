@@ -36,6 +36,8 @@ import {
   FBO_PREMIUM_AIRPORTS,
   PAE_AIRPORTS,
 } from '../pricing/constants/pricing.constants';
+import { CreateEventSplitBookingDto } from './dto/create-event-split-booking.dto';
+import { EVENT_SPLIT_PRICING } from '../pricing/constants/pricing.constants';
 
 @Injectable()
 export class BookingsService {
@@ -1311,5 +1313,107 @@ export class BookingsService {
         stops: true,
       },
     });
+  }
+
+  /**
+   * Create a two-leg event split booking
+   */
+  async createEventSplitBooking(dto: CreateEventSplitBookingDto) {
+    // Calculate distances
+    const leg1Distance = await this.calculateDistance(
+      dto.leg1.pickup.address,
+      dto.leg1.dropoff.address,
+    );
+
+    const leg2Distance = await this.calculateDistance(
+      dto.leg2.pickup.address,
+      dto.leg2.dropoff.address,
+    );
+
+    // Get pricing
+    const pricing = this.pricingService.calculateEventSplitPrice(
+      leg1Distance,
+      leg2Distance,
+      dto.vehicleType,
+    );
+
+    // Get venue info
+    const venue = this.pricingService.getVenueDetails(dto.venueId);
+
+    // Create booking in database with both legs
+    const booking = await this.prisma.booking.create({
+      data: {
+        confirmationId: await this.generateConfirmationId(),
+        serviceType: 'SPECIAL_EVENT_SPLIT',
+        vehicleType: dto.vehicleType,
+        passengerName: dto.customerName,
+        passengerEmail: dto.customerEmail,
+        passengerPhone: dto.customerPhone,
+        bookingStatus: 'PENDING_REVIEW',
+
+        // Leg 1 data
+        pickupAddress: dto.leg1.pickup.address,
+        dropoffAddress: dto.leg1.dropoff.address,
+
+        pickupDateTime: new Date(dto.leg1.scheduledTime),
+
+        // Leg 2 data (stored in JSON field)
+        leg2Data: JSON.parse(
+          JSON.stringify({
+            pickup: {
+              address: dto.leg2.pickup.address,
+              lat: dto.leg2.pickup.lat,
+              lng: dto.leg2.pickup.lng,
+            },
+            dropoff: {
+              address: dto.leg2.dropoff.address,
+              lat: dto.leg2.dropoff.lat,
+              lng: dto.leg2.dropoff.lng,
+            },
+            scheduledTime: dto.leg2.scheduledTime,
+            meetingPoint: venue?.meetingPoint,
+          }),
+        ),
+        // Venue info
+        venueId: dto.venueId,
+        venueName: venue?.name || dto.customVenueAddress,
+        meetingPoint: venue?.meetingPoint,
+
+        baseFare: pricing.subtotal,
+        serviceCharge: pricing.gratuity,
+        bookingAdminFee: pricing.bookingFee || 3.0,
+        estimatedTotal: pricing.grandTotal,
+
+        specialInstructions: dto.specialInstructions,
+        createdAt: new Date(),
+      },
+    });
+
+    // Send confirmation email
+    await this.notificationsService.sendEventSplitConfirmation(booking);
+
+    return {
+      success: true,
+      bookingId: booking.id,
+      message: 'Event split booking created successfully',
+      data: booking,
+    };
+  }
+
+  /**
+   * Calculate distance between two addresses using Google Maps API
+   */
+  async calculateDistance(
+    origin: string,
+    destination: string,
+  ): Promise<number> {
+    // Implementation using Google Maps Distance Matrix API
+    // This should already exist in your service, but here's the pattern:
+
+    const result = await this.distanceService.getDistanceMatrix(
+      origin,
+      destination,
+    );
+    return result.distanceMiles;
   }
 }

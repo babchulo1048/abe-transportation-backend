@@ -191,24 +191,28 @@ export const BOOKING_FEE = 3.0; // Was ADMIN_FEE: 5.0
 // ===========================================
 
 // Event Split Base Rates (same as Routine Point-to-Point)
+// ⚠️ DEPRECATED - Use EVENT_SPLIT_PRICING instead
 export const EVENT_SPLIT_BASE_RATES: Record<VehicleType, number> = {
-  SEDAN: 95.0,
-  SUV: 115.0,
-  VAN_10: 185.0,
-  VAN_14: 225.0,
+  SEDAN: 85.0, // Updated Feb 2026
+  SUV: 105.0, // Updated Feb 2026
+  VAN_10: 215.0, // Updated Feb 2026
+  VAN_14: 245.0, // Updated Feb 2026
 };
 
-// Event Premiums (added to Leg 2 ONLY - pickup)
 export const EVENT_SPLIT_PREMIUMS: Record<VehicleType, number> = {
-  SEDAN: 50.0,
-  SUV: 100.0,
-  VAN_10: 150.0,
-  VAN_14: 200.0,
+  SEDAN: 30.0, // Updated Feb 2026
+  SUV: 60.0, // Updated Feb 2026
+  VAN_10: 90.0, // Updated Feb 2026
+  VAN_14: 120.0, // Updated Feb 2026
 };
 
-// Radius and overage (same as hourly)
-export const EVENT_SPLIT_INCLUDED_RADIUS_MILES = 30.0;
-export const EVENT_SPLIT_OVERAGE_RATE = 4.0; // Per mile outside radius
+export const EVENT_SPLIT_INCLUDED_RADIUS_MILES = 15.0; // Changed from 30
+export const EVENT_SPLIT_OVERAGE_RATES: Record<VehicleType, number> = {
+  SEDAN: 3.5,
+  SUV: 4.5,
+  VAN_10: 5.5,
+  VAN_14: 6.5,
+};
 
 // FBO/Private Aviation Premium Rates (includes first 15 miles)
 export const FBO_BASE_RATES: Record<VehicleType, number> = {
@@ -305,3 +309,94 @@ export const PIER_DETAILS: Record<
       'YOUR DRIVER WILL MEET YOU AT THE DESIGNATED LOADING ZONE ON ALASKAN WAY.',
   },
 };
+
+// =================
+
+export const EVENT_SPLIT_PRICING = {
+  // Base rates now include first 15 miles
+  BASE_RATES_15_MILES: {
+    EXECUTIVE_SEDAN: 85.0,
+    LUXURY_SUV: 105.0,
+    EXECUTIVE_VAN_10: 215.0,
+    EXECUTIVE_VAN_14: 245.0,
+  },
+
+  // Event premium applied ONLY to return leg (pickup)
+  EVENT_PREMIUM: {
+    EXECUTIVE_SEDAN: 30.0,
+    LUXURY_SUV: 60.0,
+    EXECUTIVE_VAN_10: 90.0,
+    EXECUTIVE_VAN_14: 120.0,
+  },
+
+  // Overage charges per mile beyond 15 miles
+  OVERAGE_PER_MILE: {
+    EXECUTIVE_SEDAN: 3.5,
+    LUXURY_SUV: 4.5,
+    EXECUTIVE_VAN_10: 5.5,
+    EXECUTIVE_VAN_14: 6.5,
+  },
+
+  INCLUDED_MILES: 15,
+  GRATUITY_RATE: 0.2,
+  BOOKING_FEE: 3.0,
+};
+
+export const SEATTLE_VENUES = [
+  {
+    id: 'lumen-field',
+    name: 'Lumen Field (Seahawks, Sounders, Major Concerts)',
+    address: 'Lumen Field, 800 Occidental Ave S, Seattle, WA 98134',
+    meetingPoint: '1st Ave S & S Royal Brougham Way (Near Silver Cloud Hotel)',
+    coordinates: { lat: 47.5952, lng: -122.3316 },
+  },
+  {
+    id: 'tmobile-park',
+    name: 'T-Mobile Park (Mariners, Major Concerts)',
+    address: 'T-Mobile Park, 1250 1st Avenue S, Seattle, WA 98134',
+    meetingPoint: 'S Atlantic St & 1st Ave S (South of the ballpark)',
+    coordinates: { lat: 47.5914, lng: -122.3325 },
+  },
+  {
+    id: 'climate-pledge',
+    name: 'Climate Pledge Arena (Kraken, Storm, Concerts)',
+    address: 'Climate Pledge Arena, 334 1st Ave N, Seattle, WA 98109',
+    meetingPoint: 'Thomas St & Taylor Ave N (East of the arena)',
+    coordinates: { lat: 47.6221, lng: -122.354 },
+  },
+  {
+    id: 'husky-stadium',
+    name: 'Husky Stadium (UW Football)',
+    address: 'Husky Stadium, 3800 Montlake Blvd NE, Seattle, WA 98195',
+    meetingPoint: 'Montlake Blvd NE & NE Pacific St',
+    coordinates: { lat: 47.6501, lng: -122.3015 },
+  },
+  {
+    id: 'benaroya-hall',
+    name: 'Benaroya Hall (Symphony/Gala events)',
+    address: 'Benaroya Hall, 200 University St, Seattle, WA 98101',
+    meetingPoint: '3rd Ave & University St',
+    coordinates: { lat: 47.6076, lng: -122.3331 },
+  },
+  {
+    id: 'mccaw-hall',
+    name: 'McCaw Hall / Seattle Center (Opera/Ballet)',
+    address: 'McCaw Hall, 321 Mercer St, Seattle, WA 98109',
+    meetingPoint: 'Mercer St & 4th Ave N',
+    coordinates: { lat: 47.6244, lng: -122.3527 },
+  },
+  {
+    id: 'wamu-theater',
+    name: 'Wamu Theater (Concerts/Events adjacent to Lumen)',
+    address: 'WaMu Theater, 800 Occidental Ave S, Seattle, WA 98134',
+    meetingPoint: '1st Ave S & S Royal Brougham Way',
+    coordinates: { lat: 47.5948, lng: -122.3318 },
+  },
+  {
+    id: 'custom',
+    name: 'Custom Location',
+    address: '',
+    meetingPoint: 'To be coordinated with chauffeur',
+    coordinates: null,
+  },
+];

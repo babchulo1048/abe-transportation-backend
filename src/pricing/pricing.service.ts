@@ -34,7 +34,7 @@ import {
   EVENT_SPLIT_BASE_RATES,
   EVENT_SPLIT_PREMIUMS,
   EVENT_SPLIT_INCLUDED_RADIUS_MILES,
-  EVENT_SPLIT_OVERAGE_RATE,
+  EVENT_SPLIT_OVERAGE_RATES,
   FBO_BASE_RATES,
   FBO_INCLUDED_MILES,
   FBO_PER_MILE_RATE,
@@ -46,6 +46,8 @@ import {
   LOCAL_PIER_MAX_DISTANCE,
   LOCAL_PIER_BASE_RATES,
   AIRPORT_PIER_BASE_RATES,
+  EVENT_SPLIT_PRICING,
+  SEATTLE_VENUES,
 } from './constants/pricing.constants';
 import {
   PricingInput,
@@ -799,36 +801,108 @@ ${HOURLY_INCLUDED_RADIUS_MILES}-mile radius of Seattle. `;
     };
   }
 
+  /**
+   * Calculate pricing for Event Split bookings (two-leg round trip)
+   * @param leg1Distance - Distance in miles for drop-off leg
+   * @param leg2Distance - Distance in miles for return pickup leg
+   * @param vehicleType - Type of vehicle
+   * @returns Detailed pricing breakdown
+   */
+  calculateEventSplitPrice(
+    leg1Distance: number,
+    leg2Distance: number,
+    vehicleType: string,
+  ): {
+    leg1: { baseRate: number; overage: number; total: number };
+    leg2: {
+      baseRate: number;
+      eventPremium: number;
+      overage: number;
+      total: number;
+    };
+    subtotal: number;
+    gratuity: number;
+    bookingFee: number;
+    grandTotal: number;
+  } {
+    const baseRate = EVENT_SPLIT_PRICING.BASE_RATES_15_MILES[vehicleType];
+    const eventPremium = EVENT_SPLIT_PRICING.EVENT_PREMIUM[vehicleType];
+    const overageRate = EVENT_SPLIT_PRICING.OVERAGE_PER_MILE[vehicleType];
+    const includedMiles = EVENT_SPLIT_PRICING.INCLUDED_MILES;
+
+    // Leg 1 Calculation (Drop-off)
+    const leg1Overage = Math.max(0, leg1Distance - includedMiles);
+    const leg1OverageCharge = leg1Overage * overageRate;
+    const leg1Total = baseRate + leg1OverageCharge;
+
+    // Leg 2 Calculation (Return Pickup with Event Premium)
+    const leg2Overage = Math.max(0, leg2Distance - includedMiles);
+    const leg2OverageCharge = leg2Overage * overageRate;
+    const leg2Total = baseRate + eventPremium + leg2OverageCharge;
+
+    const subtotal = leg1Total + leg2Total;
+    const gratuity = subtotal * EVENT_SPLIT_PRICING.GRATUITY_RATE;
+    const bookingFee = EVENT_SPLIT_PRICING.BOOKING_FEE;
+    const grandTotal = subtotal + gratuity + bookingFee;
+
+    return {
+      leg1: {
+        baseRate,
+        overage: leg1OverageCharge,
+        total: leg1Total,
+      },
+      leg2: {
+        baseRate,
+        eventPremium,
+        overage: leg2OverageCharge,
+        total: leg2Total,
+      },
+      subtotal,
+      gratuity: Math.round(gratuity * 100) / 100,
+      bookingFee,
+      grandTotal: Math.round(grandTotal * 100) / 100,
+    };
+  }
+
+  /**
+   * Get venue details and meeting point
+   */
+  getVenueDetails(venueId: string) {
+    return SEATTLE_VENUES.find((v) => v.id === venueId);
+  }
+
   /*
    * Calculate a single leg of Event Split
    */
   private calculateEventSplitLeg(
     distance: number,
     vehicleType: VehicleType,
-    isPickup: boolean, // true = add premium
+    isPickup: boolean,
     pickupDate?: string,
     pickupTime?: string,
   ): any {
     const baseRate = EVENT_SPLIT_BASE_RATES[vehicleType];
 
-    // Calculate overage: miles beyond 30-mile radius
+    // Calculate overage: miles beyond 15-mile base (not 30-mile radius)
     const milesOutsideRadius = Math.max(
       0,
       distance - EVENT_SPLIT_INCLUDED_RADIUS_MILES,
     );
-    const mileageOverage = this.roundToTwo(
-      milesOutsideRadius * EVENT_SPLIT_OVERAGE_RATE,
+    const overageRate = EVENT_SPLIT_OVERAGE_RATES[vehicleType];
+    const mileageOverage = this.roundToTwo(milesOutsideRadius * overageRate);
+
+    // Event premium (only for pickup leg)
+    const eventPremium = isPickup ? EVENT_SPLIT_PREMIUMS[vehicleType] : 0;
+
+    // Calculate subtotal
+    const subtotal = this.roundToTwo(baseRate + eventPremium + mileageOverage);
+
+    // Calculate surcharges
+    const afterHoursSurcharge = this.calculateAfterHoursSurcharge(
+      pickupTime || '',
     );
-
-    let subtotal = baseRate + mileageOverage;
-
-    // Add Event Premium ONLY for Leg 2 (pickup)
-    let eventPremium = 0;
-    if (isPickup) {
-      eventPremium = EVENT_SPLIT_PREMIUMS[vehicleType];
-      subtotal += eventPremium;
-    }
-
+    const holidaySurcharge = this.calculateHolidaySurcharge(pickupDate || '');
+    // Return the pricing breakdown
     return {
       tier: isPickup ? 'EVENT_SPLIT_PICKUP' : 'EVENT_SPLIT_DROPOFF',
       baseFare: baseRate,
@@ -836,13 +910,14 @@ ${HOURLY_INCLUDED_RADIUS_MILES}-mile radius of Seattle. `;
       mileageOverage,
       milesOutsideRadius,
       distanceMiles: distance,
-      subtotal: this.roundToTwo(subtotal),
-      vehicleType: vehicleType,
+      subtotal,
+      vehicleType,
       serviceType: 'SPECIAL_EVENT_SPLIT',
       rateType: 'EVENT_SPLIT',
+      afterHoursSurcharge,
+      holidaySurcharge,
     };
   }
-
   /**
    * Cruise/Leisure Fare - Now uses universal tier system
    * (No longer has special flat rate logic)

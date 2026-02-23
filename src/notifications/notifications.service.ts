@@ -568,4 +568,30 @@ export class NotificationsService {
       this.logger.error(`Failed to send Event Split reminder`, error);
     }
   }
+
+  async sendEventSplitConfirmation(booking: any) {
+    // Send email confirmation for Event Split booking
+    try {
+      await this.emailService.sendBookingConfirmation(booking.passengerEmail, {
+        // ✅ FIXED
+        passengerName: booking.passengerName || 'Valued Customer',
+        confirmationId: booking.confirmationId,
+        pickupAddress: booking.pickupLocation || 'Address TBD',
+        dropoffAddress: booking.dropoffLocation || 'Address TBD',
+        pickupDateTime: booking.scheduledTime,
+        bookingType: 'Event Split Service',
+        estimatedFare: booking.totalPrice || 0,
+        serviceType: 'SPECIAL_EVENT_SPLIT',
+        returnDateTime: booking.returnDateTime,
+      });
+
+      this.logger.log(
+        `Event Split confirmation sent for booking ${booking.id}`,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Failed to send Event Split confirmation: ${error.message}`,
+      );
+    }
+  }
 }
