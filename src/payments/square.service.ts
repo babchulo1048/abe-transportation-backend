@@ -26,7 +26,7 @@ export class SquareService {
       this.configService.get<string>('SQUARE_LOCATION_ID') || '';
   }
 
-  async createPayment(amount: number, currency: string = 'USD') {
+  async createPayment(amount: number, currency: string = 'USD', note?: string) {
     try {
       const amountInCents = Math.round(amount * 100);
 
@@ -38,6 +38,7 @@ export class SquareService {
           currency: currency as Currency,
         },
         locationId: this.locationId,
+        note: note,
         externalDetails: {
           type: 'OTHER',
           source: 'Abe Town Car Service Booking System',
@@ -64,6 +65,7 @@ export class SquareService {
     amount: number,
     sourceId: string,
     currency: string = 'USD',
+    note?: string,
   ) {
     try {
       const amountInCents = Math.round(amount * 100);
@@ -77,6 +79,7 @@ export class SquareService {
         },
         locationId: this.locationId,
         autocomplete: true,
+        note: note,
       });
 
       return {

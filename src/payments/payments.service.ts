@@ -379,10 +379,42 @@ export class PaymentsService {
       throw new BadRequestException('Payment already exists for this booking');
     }
 
+    // Build transaction note for Square dashboard
+    let transactionNote = '';
+
+    if (booking.isRoundTrip && booking.linkedBookingId) {
+      // Round-trip: Show both legs
+      const linkedBooking = await this.prisma.booking.findUnique({
+        where: { id: booking.linkedBookingId },
+      });
+
+      if (linkedBooking) {
+        const outbound =
+          booking.tripLeg === 'OUTBOUND' ? booking : linkedBooking;
+        const returnTrip =
+          booking.tripLeg === 'RETURN' ? booking : linkedBooking;
+
+        transactionNote =
+          `ROUND-TRIP | ${booking.confirmationId}\n` +
+          `TRIP 1: ${outbound.pickupAddress} → ${outbound.dropoffAddress}` +
+          (outbound.tailNumber ? ` | Tail: ${outbound.tailNumber}` : '') +
+          '\n' +
+          `TRIP 2: ${returnTrip.pickupAddress} → ${returnTrip.dropoffAddress}` +
+          (returnTrip.tailNumber ? ` | Tail: ${returnTrip.tailNumber}` : '');
+      }
+    } else {
+      // One-way trip
+      transactionNote =
+        `${booking.serviceType} | ${booking.confirmationId}\n` +
+        `${booking.pickupAddress} → ${booking.dropoffAddress}` +
+        (booking.tailNumber ? ` | Tail: ${booking.tailNumber}` : '');
+    }
+
     // Create payment in Square
     const squarePayment = await this.squareService.createPayment(
       dto.amount,
       'USD',
+      transactionNote,
     );
 
     // Create payment record in database

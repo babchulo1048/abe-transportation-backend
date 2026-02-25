@@ -1137,9 +1137,26 @@ ${HOURLY_INCLUDED_RADIUS_MILES}-mile radius of Seattle. `;
       petTransport?: boolean;
     },
   ): Promise<PricingBreakdown> {
-    // NEW: Calculate dispatch fee
-    const { distanceFromHQ, dispatchFee, isBeyondFreeZone } =
-      await this.distanceService.calculateDispatchFee(pickupLocation);
+    // Calculate dispatch fee with fallback if Google Maps fails
+    let distanceFromHQ = 0;
+    let dispatchFee = 0;
+    let isBeyondFreeZone = false;
+
+    try {
+      const dispatchResult =
+        await this.distanceService.calculateDispatchFee(pickupLocation);
+      distanceFromHQ = dispatchResult.distanceFromHQ;
+      dispatchFee = dispatchResult.dispatchFee;
+      isBeyondFreeZone = dispatchResult.isBeyondFreeZone;
+    } catch (error) {
+      this.logger.warn(
+        `Failed to calculate dispatch fee for ${pickupLocation}: ${error.message}. Using fallback values.`,
+      );
+      // Fallback: Assume within free zone (no dispatch fee)
+      distanceFromHQ = 0;
+      dispatchFee = 0;
+      isBeyondFreeZone = false;
+    }
     // 1. FBO Base Rate (includes first 15 miles)
     const baseFare = FBO_BASE_RATES[vehicleType];
 

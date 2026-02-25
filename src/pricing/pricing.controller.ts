@@ -63,6 +63,8 @@ export class PricingController {
         pickupDate: dto.pickupDate,
         pickupTime: dto.pickupTime,
         airportCode: dto.airportCode,
+        pickupLocation: dto.pickupLocation, // ✅ ADD THIS
+        dropoffLocation: dto.dropoffLocation, // ✅ ADD THIS
         meetAndGreet: dto.meetAndGreet,
         childSeatRearFacing: dto.childSeatRearFacing,
         childSeatForwardFacing: dto.childSeatForwardFacing,
@@ -70,6 +72,9 @@ export class PricingController {
         petTransport: dto.petTransport,
         hours: dto.hours,
         stops: dto.stops,
+        waitTimeMinutes: dto.waitTimeMinutes, // ✅ ADD THIS
+        pierPickup: dto.pierPickup, // ✅ ADD THIS
+        pierDropoff: dto.pierDropoff, // ✅ ADD THIS
         returnDate: dto.returnDate,
         returnTime: dto.returnTime,
       });

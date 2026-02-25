@@ -17,6 +17,7 @@ import {
   IsIn,
   ValidateIf,
   IsNotEmpty,
+  MinLength,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
@@ -53,8 +54,12 @@ export class CreateBookingRequestDto {
   @IsEnum(ServiceType)
   serviceType: ServiceType;
 
-  // Trip direction for airport transfers
-  @ValidateIf((o) => o.serviceType === ServiceType.AIRPORT_TRANSFER)
+  // Trip direction for COMMERCIAL airport transfers only (not private aviation)
+  @ValidateIf(
+    (o) =>
+      o.serviceType === ServiceType.AIRPORT_TRANSFER &&
+      o.airportType !== 'private',
+  )
   @IsEnum(TripDirection, {
     message:
       'Trip direction must be either ARRIVAL or DEPARTURE for airport transfers',
@@ -221,6 +226,31 @@ export class CreateBookingRequestDto {
   @IsOptional()
   @IsBoolean()
   isRoundTrip?: boolean;
+
+  // 🆕 NEW: Independent return addresses
+  @IsOptional()
+  @IsString()
+  @MinLength(5, {
+    message: 'Return pickup location must be at least 5 characters',
+  })
+  returnPickupLocation?: string; // Where to pick up for return trip
+
+  @IsOptional()
+  @IsString()
+  @MinLength(5, {
+    message: 'Return dropoff location must be at least 5 characters',
+  })
+  returnDropoffLocation?: string; // Where to drop off for return trip
+
+  // 🆕 NEW: Return trip FBO terminal
+  @IsOptional()
+  @IsString()
+  returnFboTerminal?: string;
+
+  // 🆕 NEW: Return trip Meet & Greet
+  @IsOptional()
+  @IsBoolean()
+  returnMeetAndGreet?: boolean;
 
   @IsOptional()
   @IsString()

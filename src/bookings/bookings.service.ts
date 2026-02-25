@@ -318,10 +318,22 @@ export class BookingsService {
             : {}),
 
           // REVERSED: dropoff becomes pickup, pickup becomes dropoff
-          pickupAddress: createBookingDto.dropoffLocation,
-          dropoffAddress: createBookingDto.pickupLocation,
+          // ✅ CORRECT: Use specific return addresses if provided, otherwise reverse
+          pickupAddress:
+            createBookingDto.returnPickupLocation ||
+            createBookingDto.dropoffLocation,
+          dropoffAddress:
+            createBookingDto.returnDropoffLocation ||
+            createBookingDto.pickupLocation,
           pickupDateTime: returnDateTime,
 
+          // ✅ Return trip specific FBO and Meet & Greet
+          fboTerminal:
+            createBookingDto.returnFboTerminal || createBookingDto.fboTerminal,
+          meetAndGreetPlaneside:
+            createBookingDto.returnMeetAndGreet ??
+            createBookingDto.meetAndGreetPlaneside ??
+            false,
           serviceType: createBookingDto.serviceType as ServiceType,
           vehicleType: createBookingDto.vehicleType || 'SEDAN',
           passengerCount: createBookingDto.passengerCount,
@@ -350,7 +362,6 @@ export class BookingsService {
           // Airport info (same)
           airportCode: createBookingDto.airportCode,
           airportType: createBookingDto.airportType,
-          fboTerminal: createBookingDto.fboTerminal,
           flightNumber: createBookingDto.flightNumber,
           airlineCode: createBookingDto.airlineCode,
           tailNumber: createBookingDto.tailNumber,
