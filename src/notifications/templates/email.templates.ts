@@ -120,6 +120,7 @@ export class EmailTemplates {
             <p><strong>Pickup:</strong> ${data.pickupAddress}</p>
             <p><strong>Dropoff:</strong> ${data.dropoffAddress}</p>
           </div>
+          
 
           <div style="background: white; padding: 20px; border-radius: 8px; margin: 20px 0;">
             <h3 style="margin-top: 0; color: #03045E;">Passenger</h3>
