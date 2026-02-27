@@ -105,6 +105,12 @@ export class CalculateQuoteDto {
   @IsString()
   returnTime?: string; // HH:MM
 
+  // 🆕 ADD: Return distance for round-trip pricing
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  returnDistance?: number; // in miles (for return leg)
+
   // Event Split specific
   @IsOptional()
   @IsString()

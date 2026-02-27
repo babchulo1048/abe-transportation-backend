@@ -132,8 +132,9 @@ export class BookingsService {
         stops: createBookingDto.stops,
         pickupLocation: createBookingDto.pickupLocation,
         dropoffLocation: createBookingDto.dropoffLocation,
-        pierPickup: createBookingDto.pierPickup, // ✅ ADD THIS
-        pierDropoff: createBookingDto.pierDropoff, // ✅ ADD THIS
+        pierPickup: createBookingDto.pierPickup,
+        pierDropoff: createBookingDto.pierDropoff,
+        returnDistance: createBookingDto.returnDistance,
       });
     }
 
@@ -280,13 +281,22 @@ export class BookingsService {
       createBookingDto.returnDate &&
       createBookingDto.returnTime
     ) {
-      this.logger.log(
-        `Creating return booking for round trip (outbound: ${booking.confirmationId})`,
+      // 🆕 VALIDATION: Return date must be after outbound date
+      const outboundDateTime = new Date(
+        `${createBookingDto.pickupDate}T${createBookingDto.pickupTime}:00`,
       );
-
-      // Parse return date/time
       const returnDateTime = new Date(
         `${createBookingDto.returnDate}T${createBookingDto.returnTime}:00`,
+      );
+
+      if (returnDateTime <= outboundDateTime) {
+        throw new BadRequestException(
+          'Return date/time must be after outbound date/time',
+        );
+      }
+
+      this.logger.log(
+        `Creating return booking for round trip (outbound: ${booking.confirmationId})`,
       );
 
       // Calculate return pricing (same distance, reversed route)
@@ -304,6 +314,7 @@ export class BookingsService {
         boosterSeat: createBookingDto.boosterSeat,
         petTransport: createBookingDto.petTransport,
         stops: createBookingDto.stops,
+        returnDistance: createBookingDto.returnDistance,
       });
 
       // Create return booking with reversed addresses
@@ -360,13 +371,32 @@ export class BookingsService {
           petTransport: createBookingDto.petTransport || false,
 
           // Airport info (same)
+          // airportCode: createBookingDto.airportCode,
+          // airportType: createBookingDto.airportType,
+          // flightNumber: createBookingDto.flightNumber,
+          // airlineCode: createBookingDto.airlineCode,
+          // tailNumber: createBookingDto.tailNumber,
+          // pilotContact: createBookingDto.pilotContact,
+          // hasGlobalEntry: createBookingDto.hasGlobalEntry || false,
+          // carryOnOnly: createBookingDto.carryOnOnly || false,
+          // Airport info - Use return-specific fields if provided, otherwise fall back to outbound
           airportCode: createBookingDto.airportCode,
           airportType: createBookingDto.airportType,
-          flightNumber: createBookingDto.flightNumber,
-          airlineCode: createBookingDto.airlineCode,
+
+          // 🆕 FIXED: Use return flight details if provided, otherwise use outbound
+          flightNumber:
+            createBookingDto.returnFlightNumber ||
+            createBookingDto.flightNumber,
+          airlineCode:
+            createBookingDto.returnAirlineCode || createBookingDto.airlineCode,
+          hasGlobalEntry:
+            createBookingDto.returnHasGlobalEntry ??
+            createBookingDto.hasGlobalEntry ??
+            false,
+
+          // Private aviation fields
           tailNumber: createBookingDto.tailNumber,
           pilotContact: createBookingDto.pilotContact,
-          hasGlobalEntry: createBookingDto.hasGlobalEntry || false,
           carryOnOnly: createBookingDto.carryOnOnly || false,
 
           // Multi-stop
@@ -404,16 +434,49 @@ export class BookingsService {
         `Round trip created: Outbound ${booking.confirmationId}, Return ${returnBooking.confirmationId}`,
       );
 
+      // 🆕 ADD THIS: Update special instructions with round-trip details for Square notes
+      const outboundFlightInfo = booking.flightNumber
+        ? ` | Flight: ${booking.flightNumber}`
+        : '';
+      const returnFlightInfo = returnBooking.flightNumber
+        ? ` | Flight: ${returnBooking.flightNumber}`
+        : '';
+
+      await this.prisma.booking.update({
+        where: { id: booking.id },
+        data: {
+          specialInstructions: `[Round-Trip - Leg 1/2]\nOUTBOUND: ${booking.pickupAddress} → ${booking.dropoffAddress}${outboundFlightInfo}\nRETURN: ${returnBooking.pickupAddress} → ${returnBooking.dropoffAddress}${returnFlightInfo}`,
+        },
+      });
+
+      await this.prisma.booking.update({
+        where: { id: returnBooking.id },
+        data: {
+          specialInstructions: `[Round-Trip - Leg 2/2]\nOUTBOUND: ${booking.pickupAddress} → ${booking.dropoffAddress}${outboundFlightInfo}\nRETURN: ${returnBooking.pickupAddress} → ${returnBooking.dropoffAddress}${returnFlightInfo}`,
+        },
+      });
+
       // Send notifications for both bookings
       await this.sendBookingRequestEmail(booking);
       await this.sendBookingRequestEmail(returnBooking);
       await this.notifyAdminOfNewRequest(booking);
       await this.notifyAdminOfNewRequest(returnBooking);
 
+      // 🆕 Refresh booking objects from database to get updated fields
+      const updatedBooking = await this.prisma.booking.findUnique({
+        where: { id: booking.id },
+        include: { stops: true },
+      });
+
+      const updatedReturnBooking = await this.prisma.booking.findUnique({
+        where: { id: returnBooking.id },
+        include: { stops: true },
+      });
+
       // Return both bookings with combined total
       return {
-        booking,
-        returnBooking,
+        booking: updatedBooking,
+        returnBooking: updatedReturnBooking,
         isRoundTrip: true,
         combinedTotal:
           Number(booking.estimatedTotal) + Number(returnBooking.estimatedTotal),

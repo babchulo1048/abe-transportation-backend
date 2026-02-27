@@ -77,6 +77,7 @@ export class PricingController {
         pierDropoff: dto.pierDropoff, // ✅ ADD THIS
         returnDate: dto.returnDate,
         returnTime: dto.returnTime,
+        returnDistance: dto.returnDistance,
       });
     }
 
