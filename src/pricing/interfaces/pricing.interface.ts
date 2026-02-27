@@ -41,6 +41,7 @@ export interface PricingInput {
   isRoundTrip?: boolean;
   returnDate?: string;
   returnTime?: string;
+  returnDistance?: number;
 
   // Wait time
   waitTimeMinutes?: number; // NEW
@@ -55,6 +56,7 @@ export interface PricingBreakdown {
   baseFare: number;
   tierApplied: string;
   distanceMiles: number;
+  returnDistanceMiles?: number;
 
   // Mandatory fees (keep both naming conventions for compatibility)
   serviceCharge: number;

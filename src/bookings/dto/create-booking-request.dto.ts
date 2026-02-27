@@ -226,21 +226,25 @@ export class CreateBookingRequestDto {
   @IsOptional()
   @IsBoolean()
   isRoundTrip?: boolean;
-
-  // 🆕 NEW: Independent return addresses
   @IsOptional()
+  @ValidateIf(
+    (o) => o.returnPickupLocation && o.returnPickupLocation.length > 0,
+  )
   @IsString()
   @MinLength(5, {
     message: 'Return pickup location must be at least 5 characters',
   })
-  returnPickupLocation?: string; // Where to pick up for return trip
+  returnPickupLocation?: string;
 
   @IsOptional()
+  @ValidateIf(
+    (o) => o.returnDropoffLocation && o.returnDropoffLocation.length > 0,
+  )
   @IsString()
   @MinLength(5, {
     message: 'Return dropoff location must be at least 5 characters',
   })
-  returnDropoffLocation?: string; // Where to drop off for return trip
+  returnDropoffLocation?: string;
 
   // 🆕 NEW: Return trip FBO terminal
   @IsOptional()
@@ -251,6 +255,21 @@ export class CreateBookingRequestDto {
   @IsOptional()
   @IsBoolean()
   returnMeetAndGreet?: boolean;
+
+  // 🆕 NEW: Airport Transfer return flight details
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  returnAirlineCode?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  returnFlightNumber?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  returnHasGlobalEntry?: boolean;
 
   @IsOptional()
   @IsString()
@@ -271,6 +290,11 @@ export class CreateBookingRequestDto {
   @IsOptional()
   @IsString()
   returnTime?: string; // HH:MM
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  returnDistance?: number; // Return trip distance in miles
 
   @IsOptional()
   @IsEmail()
