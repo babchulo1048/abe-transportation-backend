@@ -24,6 +24,7 @@ export const auth = betterAuth({
   baseURL: process.env.BETTER_AUTH_URL!,
   trustedOrigins: process.env.CORS_ORIGINS?.split(',') || [
     'http://localhost:3000',
+    'https://flyseablackcar.com',
   ],
 });
 
