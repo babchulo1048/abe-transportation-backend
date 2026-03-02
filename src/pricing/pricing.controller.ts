@@ -4,7 +4,7 @@ import { DistanceService } from './distance.service';
 import { CalculateQuoteDto } from './dto/calculate-quote.dto';
 import { BetterAuthGuard } from '../auth/guards/better-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
-import { Public } from 'src/auth/guards/public.decorator';
+import { Public } from '../auth/guards/public.decorator';
 
 @Controller('pricing')
 @UseGuards(BetterAuthGuard, RolesGuard)

@@ -21,6 +21,7 @@ Backend API for Absolute Best Executives (A.B.E.) luxury transportation booking 
 ## Installation
 
 1. **Clone and install dependencies**
+
    ```bash
    cd Backend/luxury-transportation-backend
    npm install
@@ -29,6 +30,7 @@ Backend API for Absolute Best Executives (A.B.E.) luxury transportation booking 
 2. **Set up environment variables**
 
    Create a `.env` file in the root directory:
+
    ```env
    # Database
    DATABASE_URL="postgresql://username:password@localhost:5432/abe_booking"
@@ -59,6 +61,7 @@ Backend API for Absolute Best Executives (A.B.E.) luxury transportation booking 
    ```
 
 3. **Set up the database**
+
    ```bash
    # Generate Prisma client
    npx prisma generate
@@ -66,11 +69,15 @@ Backend API for Absolute Best Executives (A.B.E.) luxury transportation booking 
    # Run migrations
    npx prisma migrate dev
 
+   # Build the project (required before seeding)
+   npm run build
+
    # (Optional) Seed the database
    npx prisma db seed
    ```
 
 4. **Start the server**
+
    ```bash
    # Development mode (with hot reload)
    npm run start:dev
@@ -87,13 +94,13 @@ Once running, view Swagger docs at: `http://localhost:3000/api`
 
 ## Available Scripts
 
-| Command | Description |
-|---------|-------------|
-| `npm run start:dev` | Start in development mode with hot reload |
-| `npm run start:prod` | Start in production mode |
-| `npm run build` | Build for production |
-| `npm run test` | Run unit tests |
-| `npx prisma studio` | Open Prisma database GUI |
+| Command              | Description                               |
+| -------------------- | ----------------------------------------- |
+| `npm run start:dev`  | Start in development mode with hot reload |
+| `npm run start:prod` | Start in production mode                  |
+| `npm run build`      | Build for production                      |
+| `npm run test`       | Run unit tests                            |
+| `npx prisma studio`  | Open Prisma database GUI                  |
 
 ## Project Structure
 
@@ -112,6 +119,7 @@ src/
 ## Default Admin Account
 
 After seeding, use these credentials:
+
 - Email: `admin@abetowncar.com`
 - Password: `admin123`
 
