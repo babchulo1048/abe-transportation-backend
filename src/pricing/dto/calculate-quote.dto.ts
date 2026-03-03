@@ -116,6 +116,10 @@ export class CalculateQuoteDto {
   @IsString()
   eventVenue?: string; // LUMEN_FIELD, T_MOBILE_PARK, CLIMATE_PLEDGE
 
+  @IsOptional()
+  @IsString()
+  mode?: 'DROPOFF' | 'PICKUP' | 'BOTH'; // One-way or round trip event split
+
   // Wait time (NEW - for recalculation after trip)
   @IsOptional()
   @IsInt()
