@@ -715,17 +715,99 @@ ${HOURLY_INCLUDED_RADIUS_MILES}-mile radius of Seattle. `;
     input: PricingInput & {
       returnDate?: string;
       returnTime?: string;
-      // eventVenue?: string;  ← REMOVE THIS
+      mode?: 'DROPOFF' | 'PICKUP' | 'BOTH';
     },
   ): {
-    leg1: any;
-    leg2: any;
+    leg1?: any;
+    leg2?: any;
     combinedTotal: number;
-    // suggestedMeetingPoint?: string;  ← REMOVE THIS
   } {
     const vehicleType = this.normalizeVehicleType(input.vehicleType);
+    const mode = input.mode || 'BOTH';
 
-    // LEG 1: Drop-off (Base + Overage, NO premium)
+    // Add-ons (shared)
+    const meetAndGreetFee = input.meetAndGreet ? MEET_AND_GREET_FEE : 0;
+    const childSeatFees = this.calculateChildSeatFees(
+      input.childSeatRearFacing,
+      input.childSeatForwardFacing,
+    );
+    const boosterSeatFee = (input.boosterSeat || 0) * BOOSTER_SEAT_FEE;
+
+    // DROPOFF only — price Leg 1 (no event premium)
+    if (mode === 'DROPOFF') {
+      const leg1Calculation = this.calculateEventSplitLeg(
+        input.distance || 0,
+        vehicleType,
+        false,
+        input.pickupDate,
+        input.pickupTime,
+      );
+      const leg1AfterHours = this.calculateAfterHoursSurcharge(
+        input.pickupTime,
+      );
+      const leg1Holiday = this.calculateHolidaySurcharge(input.pickupDate);
+
+      const subtotal = this.roundToTwo(
+        leg1Calculation.subtotal + leg1AfterHours + leg1Holiday,
+      );
+      const gratuity = this.roundToTwo(subtotal * GRATUITY_PERCENTAGE);
+      const combinedTotal = this.roundToTwo(
+        subtotal +
+          gratuity +
+          BOOKING_FEE +
+          meetAndGreetFee +
+          childSeatFees +
+          boosterSeatFee,
+      );
+
+      return {
+        leg1: {
+          ...leg1Calculation,
+          afterHoursSurcharge: leg1AfterHours,
+          holidaySurcharge: leg1Holiday,
+        },
+        combinedTotal,
+      };
+    }
+
+    // PICKUP only — price Leg 2 (with event premium)
+    if (mode === 'PICKUP') {
+      const leg2Calculation = this.calculateEventSplitLeg(
+        input.distance || 0,
+        vehicleType,
+        true,
+        input.pickupDate,
+        input.pickupTime,
+      );
+      const leg2AfterHours = this.calculateAfterHoursSurcharge(
+        input.pickupTime,
+      );
+      const leg2Holiday = this.calculateHolidaySurcharge(input.pickupDate);
+
+      const subtotal = this.roundToTwo(
+        leg2Calculation.subtotal + leg2AfterHours + leg2Holiday,
+      );
+      const gratuity = this.roundToTwo(subtotal * GRATUITY_PERCENTAGE);
+      const combinedTotal = this.roundToTwo(
+        subtotal +
+          gratuity +
+          BOOKING_FEE +
+          meetAndGreetFee +
+          childSeatFees +
+          boosterSeatFee,
+      );
+
+      return {
+        leg2: {
+          ...leg2Calculation,
+          afterHoursSurcharge: leg2AfterHours,
+          holidaySurcharge: leg2Holiday,
+        },
+        combinedTotal,
+      };
+    }
+
+    // BOTH — price both legs (original behavior)
     const leg1Calculation = this.calculateEventSplitLeg(
       input.distance || 0,
       vehicleType,
@@ -733,8 +815,6 @@ ${HOURLY_INCLUDED_RADIUS_MILES}-mile radius of Seattle. `;
       input.pickupDate,
       input.pickupTime,
     );
-
-    // LEG 2: Pick-up (Base + Premium + Overage)
     const leg2Calculation = this.calculateEventSplitLeg(
       input.distance || 0,
       vehicleType,
@@ -743,11 +823,8 @@ ${HOURLY_INCLUDED_RADIUS_MILES}-mile radius of Seattle. `;
       input.returnTime || input.pickupTime,
     );
 
-    // Calculate surcharges for Leg 1
     const leg1AfterHours = this.calculateAfterHoursSurcharge(input.pickupTime);
     const leg1Holiday = this.calculateHolidaySurcharge(input.pickupDate);
-
-    // Calculate surcharges for Leg 2
     const leg2AfterHours = this.calculateAfterHoursSurcharge(
       input.returnTime || input.pickupTime,
     );
@@ -755,15 +832,6 @@ ${HOURLY_INCLUDED_RADIUS_MILES}-mile radius of Seattle. `;
       input.returnDate || input.pickupDate,
     );
 
-    // Add-ons
-    const meetAndGreetFee = input.meetAndGreet ? MEET_AND_GREET_FEE : 0;
-    const childSeatFees = this.calculateChildSeatFees(
-      input.childSeatRearFacing,
-      input.childSeatForwardFacing,
-    );
-    const boosterSeatFee = (input.boosterSeat || 0) * BOOSTER_SEAT_FEE;
-
-    // Calculate combined subtotal
     const combinedSubtotal = this.roundToTwo(
       leg1Calculation.subtotal +
         leg2Calculation.subtotal +
@@ -773,20 +841,16 @@ ${HOURLY_INCLUDED_RADIUS_MILES}-mile radius of Seattle. `;
         leg2Holiday,
     );
 
-    // Apply 20% gratuity + $3 booking fee
     const gratuity = this.roundToTwo(combinedSubtotal * GRATUITY_PERCENTAGE);
-    const bookingFee = BOOKING_FEE;
-
     const combinedTotal = this.roundToTwo(
       combinedSubtotal +
         gratuity +
-        bookingFee +
+        BOOKING_FEE +
         meetAndGreetFee +
         childSeatFees +
         boosterSeatFee,
     );
 
-    // REMOVE meeting point logic
     return {
       leg1: {
         ...leg1Calculation,
@@ -799,7 +863,6 @@ ${HOURLY_INCLUDED_RADIUS_MILES}-mile radius of Seattle. `;
         holidaySurcharge: leg2Holiday,
       },
       combinedTotal,
-      // suggestedMeetingPoint,  ← REMOVE THIS
     };
   }
 

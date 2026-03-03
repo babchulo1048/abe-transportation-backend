@@ -33,11 +33,8 @@ export class PricingController {
       pierPickupType: typeof dto.pierPickup,
     });
     // Handle Event Split service type
-    if (
-      dto.serviceType === 'SPECIAL_EVENT_SPLIT' &&
-      dto.returnDate &&
-      dto.returnTime
-    ) {
+    // Handle Event Split service type (one-way or both legs)
+    if (dto.serviceType === 'SPECIAL_EVENT_SPLIT') {
       return this.pricingService.calculateEventSplitQuote({
         serviceType: dto.serviceType,
         vehicleType: dto.vehicleType,
@@ -51,6 +48,7 @@ export class PricingController {
         childSeatRearFacing: dto.childSeatRearFacing,
         childSeatForwardFacing: dto.childSeatForwardFacing,
         boosterSeat: dto.boosterSeat,
+        mode: dto.mode,
       });
     }
 
