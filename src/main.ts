@@ -18,7 +18,7 @@ async function bootstrap() {
   const corsOrigins = configService.get<string>('CORS_ORIGINS');
   const origins = corsOrigins
     ? corsOrigins.split(',').map((origin) => origin.trim())
-    : ['http://localhost:3000', 'http://localhost:5173'];
+    : ['http://localhost:3000', 'http://localhost:8080', 'http://localhost:5173', 'https://flyseablackcar.com'];
 
   // Enable CORS
   app.enableCors({
