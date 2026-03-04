@@ -76,6 +76,7 @@ export class PricingController {
         returnDate: dto.returnDate,
         returnTime: dto.returnTime,
         returnDistance: dto.returnDistance,
+        returnStops: dto.returnStops,
       });
     }
 

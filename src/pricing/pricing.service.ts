@@ -267,6 +267,7 @@ export class PricingService {
       returnDate?: string;
       returnTime?: string;
       returnDistance?: number;
+      returnStops?: { address: string; stopOrder: number }[];
     },
   ): Promise<{
     outbound: PricingBreakdown;
@@ -276,13 +277,13 @@ export class PricingService {
     // Calculate outbound leg (uses original pickup date/time)
     const outboundQuote = await this.calculateQuote(input);
 
-    // 🆕 FIXED: Calculate return leg with different distance if provided
-    // Return leg uses the RETURN date/time and RETURN distance for calculations
+    // Calculate return leg — uses returnStops if provided, else same as outbound
     const returnInput: PricingInput = {
       ...input,
+      stops: input.returnStops ?? input.stops,
       pickupDate: input.returnDate || input.pickupDate,
       pickupTime: input.returnTime || input.pickupTime,
-      distance: input.returnDistance ?? input.distance, // 🆕 Use returnDistance if provided, else use outbound distance
+      distance: input.returnDistance ?? input.distance,
     };
     const returnQuote = await this.calculateQuote(returnInput);
 

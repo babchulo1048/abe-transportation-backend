@@ -84,6 +84,9 @@ export class CalculateQuoteDto {
   @IsOptional()
   stops?: { address: string; stopOrder: number }[];
 
+  @IsOptional()
+  returnStops?: { address: string; stopOrder: number }[];
+
   // Round Trip
   @IsOptional()
   @IsBoolean()
