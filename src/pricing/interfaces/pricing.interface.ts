@@ -36,6 +36,7 @@ export interface PricingInput {
 
   // Multi-stop
   stops?: { address: string; stopOrder: number }[];
+  returnStops?: { address: string; stopOrder: number }[]; // separate stops for return leg
 
   // Round Trip
   isRoundTrip?: boolean;

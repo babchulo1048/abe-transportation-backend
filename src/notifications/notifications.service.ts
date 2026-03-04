@@ -105,25 +105,38 @@ export class NotificationsService {
         : this.formatDateTime(booking.returnDateTime)
       : undefined;
 
+    // Build E.164 phone: if phone already starts with '+' use as-is,
+    // otherwise prepend countryCode (default +1)
+    const rawPhone = booking.passengerPhone || '';
+    const smsPhone = rawPhone.startsWith('+')
+      ? rawPhone
+      : `${booking.passengerCountryCode || '+1'}${rawPhone.replace(/\D/g, '')}`;
+
     // Send SMS to customer (independent - don't block email)
-    this.smsService
-      .sendBookingConfirmation(
-        booking.passengerPhone,
-        booking.confirmationId,
-        booking.pickupAddress || 'Address TBD',
-        pickupDateTime,
-        booking.serviceType,
-        returnDateTime,
-      )
-      .then(() => {
-        this.logger.log(`Booking SMS sent for ${booking.confirmationId}`);
-      })
-      .catch((error) => {
-        this.logger.error(
-          `Failed to send booking SMS for ${booking.confirmationId}`,
-          error.message,
-        );
-      });
+    if (smsPhone && smsPhone.length > 4) {
+      this.smsService
+        .sendBookingConfirmation(
+          smsPhone,
+          booking.confirmationId,
+          booking.pickupAddress || 'Address TBD',
+          pickupDateTime,
+          booking.serviceType,
+          returnDateTime,
+        )
+        .then(() => {
+          this.logger.log(`Booking SMS sent for ${booking.confirmationId}`);
+        })
+        .catch((error) => {
+          this.logger.error(
+            `Failed to send booking SMS for ${booking.confirmationId}: ${smsPhone}`,
+            error.message,
+          );
+        });
+    } else {
+      this.logger.warn(
+        `Skipping SMS for ${booking.confirmationId} — no valid phone number`,
+      );
+    }
 
     // Send Email to customer (independent - don't block SMS)
     if (booking.passengerEmail) {
