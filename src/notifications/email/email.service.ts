@@ -1,12 +1,22 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { SmtpService } from './smtp.service';
 import { EmailTemplates } from '../templates/email.templates';
 
 @Injectable()
 export class EmailService {
   private readonly logger = new Logger(EmailService.name);
+  private readonly adminCcEmails: string[];
 
-  constructor(private smtpService: SmtpService) {}
+  constructor(
+    private smtpService: SmtpService,
+    private configService: ConfigService,
+  ) {
+    const adminEmails = this.configService.get<string>('ADMIN_NOTIFICATION_EMAILS', '');
+    this.adminCcEmails = adminEmails
+      ? adminEmails.split(',').map((e) => e.trim()).filter(Boolean)
+      : [];
+  }
 
   async sendWelcomeEmail(email: string, name: string): Promise<any> {
     const html = EmailTemplates.welcomeEmail({ name, email });
@@ -32,11 +42,19 @@ export class EmailService {
     },
   ): Promise<any> {
     const html = EmailTemplates.bookingConfirmation(bookingData);
-    return this.smtpService.sendEmail(
-      email,
-      `Booking Confirmed - ${bookingData.confirmationId}`,
-      html,
-    );
+    const subject = `Booking Confirmed - ${bookingData.confirmationId}`;
+
+    // Use advanced email with CC to admin
+    if (this.adminCcEmails.length > 0) {
+      return this.smtpService.sendEmailAdvanced({
+        to: email,
+        cc: this.adminCcEmails,
+        subject,
+        html,
+      });
+    }
+
+    return this.smtpService.sendEmail(email, subject, html);
   }
 
   async sendDriverAssignment(
