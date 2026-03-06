@@ -1397,85 +1397,193 @@ export class BookingsService {
    * Create a two-leg event split booking
    */
   async createEventSplitBooking(dto: CreateEventSplitBookingDto) {
-    // Calculate distances
+    const mode = dto.mode || 'BOTH';
+
+    // Calculate distance for pricing
     const leg1Distance = await this.calculateDistance(
       dto.leg1.pickup.address,
       dto.leg1.dropoff.address,
     );
 
-    const leg2Distance = await this.calculateDistance(
-      dto.leg2.pickup.address,
-      dto.leg2.dropoff.address,
-    );
+    // Determine the active leg's date/time
+    const activeLegDate = mode === 'PICKUP'
+      ? new Date(dto.leg2.scheduledTime)
+      : new Date(dto.leg1.scheduledTime);
+    const activeDateStr = activeLegDate.toISOString().split('T')[0];
+    const activeTimeStr = activeLegDate.toTimeString().slice(0, 5);
 
-    // Get pricing
-    const pricing = this.pricingService.calculateEventSplitPrice(
-      leg1Distance,
-      leg2Distance,
-      dto.vehicleType,
-    );
+    // Map DTO vehicle types to pricing vehicle types
+    const vehicleTypeMap: Record<string, string> = {
+      EXECUTIVE_SEDAN: 'SEDAN',
+      LUXURY_SUV: 'SUV',
+      EXECUTIVE_VAN_10: 'VAN_10',
+      EXECUTIVE_VAN_14: 'VAN_14',
+    };
+    const pricingVehicleType = vehicleTypeMap[dto.vehicleType] || dto.vehicleType;
+
+    // Use the SAME pricing function as the quote for consistency
+    const quoteInput: any = {
+      serviceType: 'SPECIAL_EVENT_SPLIT',
+      vehicleType: pricingVehicleType,
+      distance: leg1Distance,
+      pickupDate: activeDateStr,
+      pickupTime: activeTimeStr,
+      mode,
+    };
+
+    // For BOTH mode, add return date/time
+    if (mode === 'BOTH') {
+      const leg2Date = new Date(dto.leg2.scheduledTime);
+      quoteInput.returnDate = leg2Date.toISOString().split('T')[0];
+      quoteInput.returnTime = leg2Date.toTimeString().slice(0, 5);
+    }
+
+    const quoteResult = this.pricingService.calculateEventSplitQuote(quoteInput);
 
     // Get venue info
     const venue = this.pricingService.getVenueDetails(dto.venueId);
 
-    // Create booking in database with both legs
-    const booking = await this.prisma.booking.create({
-      data: {
-        confirmationId: await this.generateConfirmationId(),
-        serviceType: 'SPECIAL_EVENT_SPLIT',
-        vehicleType: dto.vehicleType,
-        passengerName: dto.customerName,
-        passengerEmail: dto.customerEmail,
-        passengerPhone: dto.customerPhone,
-        bookingStatus: 'PENDING_REVIEW',
+    // Shared booking fields
+    const sharedFields = {
+      serviceType: 'SPECIAL_EVENT_SPLIT' as any,
+      vehicleType: dto.vehicleType,
+      passengerName: dto.customerName,
+      passengerEmail: dto.customerEmail,
+      passengerPhone: dto.customerPhone,
+      bookingStatus: 'PENDING_REVIEW' as any,
+      venueId: dto.venueId,
+      venueName: venue?.name || dto.customVenueAddress,
+      meetingPoint: venue?.meetingPoint,
+      distanceMiles: leg1Distance,
+    };
 
-        // Leg 1 data
+    // =============================================
+    // ONE-WAY: DROPOFF only — create 1 booking
+    // =============================================
+    if (mode === 'DROPOFF') {
+      const booking = await this.prisma.booking.create({
+        data: {
+          ...sharedFields,
+          confirmationId: await this.generateConfirmationId(),
+          pickupAddress: dto.leg1.pickup.address,
+          dropoffAddress: dto.leg1.dropoff.address,
+          pickupDateTime: activeLegDate,
+          baseFare: quoteResult.leg1?.subtotal || 0,
+          serviceCharge: this.roundToTwo((quoteResult.leg1?.subtotal || 0) * 0.2),
+          bookingAdminFee: 3.0,
+          afterHoursSurcharge: quoteResult.leg1?.afterHoursSurcharge || 0,
+          holidaySurcharge: quoteResult.leg1?.holidaySurcharge || 0,
+          estimatedTotal: quoteResult.combinedTotal,
+          specialInstructions: dto.specialInstructions || '',
+          isRoundTrip: false,
+        },
+      });
+
+      await this.notificationsService.sendEventSplitConfirmation(booking);
+      return { success: true, bookingId: booking.id, message: 'Event split booking created successfully', data: booking };
+    }
+
+    // =============================================
+    // ONE-WAY: PICKUP only — create 1 booking
+    // =============================================
+    if (mode === 'PICKUP') {
+      const booking = await this.prisma.booking.create({
+        data: {
+          ...sharedFields,
+          confirmationId: await this.generateConfirmationId(),
+          pickupAddress: dto.leg2.pickup.address,
+          dropoffAddress: dto.leg2.dropoff.address,
+          pickupDateTime: activeLegDate,
+          baseFare: quoteResult.leg2?.subtotal || 0,
+          serviceCharge: this.roundToTwo((quoteResult.leg2?.subtotal || 0) * 0.2),
+          bookingAdminFee: 3.0,
+          afterHoursSurcharge: quoteResult.leg2?.afterHoursSurcharge || 0,
+          holidaySurcharge: quoteResult.leg2?.holidaySurcharge || 0,
+          estimatedTotal: quoteResult.combinedTotal,
+          specialInstructions: dto.specialInstructions || '',
+          isRoundTrip: false,
+        },
+      });
+
+      await this.notificationsService.sendEventSplitConfirmation(booking);
+      return { success: true, bookingId: booking.id, message: 'Event split booking created successfully', data: booking };
+    }
+
+    // =============================================
+    // BOTH: Drop-off + Pickup — create 2 linked bookings
+    // =============================================
+    const leg1Date = new Date(dto.leg1.scheduledTime);
+    const leg2Date = new Date(dto.leg2.scheduledTime);
+
+    // Split combined total proportionally between legs
+    const leg1Subtotal = quoteResult.leg1?.subtotal || 0;
+    const leg2Subtotal = quoteResult.leg2?.subtotal || 0;
+    const totalSubtotal = leg1Subtotal + leg2Subtotal;
+    const leg1Share = totalSubtotal > 0 ? leg1Subtotal / totalSubtotal : 0.5;
+    const leg1Total = this.roundToTwo(quoteResult.combinedTotal * leg1Share);
+    const leg2Total = this.roundToTwo(quoteResult.combinedTotal - leg1Total);
+
+    // Create Leg 1 booking (Drop-off at venue)
+    const leg1Booking = await this.prisma.booking.create({
+      data: {
+        ...sharedFields,
+        confirmationId: await this.generateConfirmationId(),
         pickupAddress: dto.leg1.pickup.address,
         dropoffAddress: dto.leg1.dropoff.address,
-
-        pickupDateTime: new Date(dto.leg1.scheduledTime),
-
-        // Leg 2 data (stored in JSON field)
-        leg2Data: JSON.parse(
-          JSON.stringify({
-            pickup: {
-              address: dto.leg2.pickup.address,
-              lat: dto.leg2.pickup.lat,
-              lng: dto.leg2.pickup.lng,
-            },
-            dropoff: {
-              address: dto.leg2.dropoff.address,
-              lat: dto.leg2.dropoff.lat,
-              lng: dto.leg2.dropoff.lng,
-            },
-            scheduledTime: dto.leg2.scheduledTime,
-            meetingPoint: venue?.meetingPoint,
-          }),
-        ),
-        // Venue info
-        venueId: dto.venueId,
-        venueName: venue?.name || dto.customVenueAddress,
-        meetingPoint: venue?.meetingPoint,
-
-        baseFare: pricing.subtotal,
-        serviceCharge: pricing.gratuity,
-        bookingAdminFee: pricing.bookingFee || 3.0,
-        estimatedTotal: pricing.grandTotal,
-
-        specialInstructions: dto.specialInstructions,
-        createdAt: new Date(),
+        pickupDateTime: leg1Date,
+        baseFare: leg1Subtotal,
+        serviceCharge: this.roundToTwo(leg1Subtotal * 0.2),
+        bookingAdminFee: 3.0,
+        afterHoursSurcharge: quoteResult.leg1?.afterHoursSurcharge || 0,
+        holidaySurcharge: quoteResult.leg1?.holidaySurcharge || 0,
+        estimatedTotal: leg1Total,
+        specialInstructions: dto.specialInstructions
+          ? `[LEG 1 - DROP-OFF] ${dto.specialInstructions}`
+          : '[LEG 1 - DROP-OFF]',
+        isRoundTrip: true,
       },
     });
 
-    // Send confirmation email
-    await this.notificationsService.sendEventSplitConfirmation(booking);
+    // Create Leg 2 booking (Pickup from venue)
+    const leg2Booking = await this.prisma.booking.create({
+      data: {
+        ...sharedFields,
+        confirmationId: await this.generateConfirmationId(),
+        pickupAddress: dto.leg2.pickup.address,
+        dropoffAddress: dto.leg2.dropoff.address,
+        pickupDateTime: leg2Date,
+        baseFare: leg2Subtotal,
+        serviceCharge: this.roundToTwo(leg2Subtotal * 0.2),
+        bookingAdminFee: 0, // Only charge once
+        afterHoursSurcharge: quoteResult.leg2?.afterHoursSurcharge || 0,
+        holidaySurcharge: quoteResult.leg2?.holidaySurcharge || 0,
+        estimatedTotal: leg2Total,
+        specialInstructions: dto.specialInstructions
+          ? `[LEG 2 - PICKUP] ${dto.specialInstructions}`
+          : '[LEG 2 - PICKUP]',
+        isRoundTrip: true,
+        linkedBookingId: leg1Booking.id,
+      },
+    });
+
+    // Link leg1 back to leg2
+    await this.prisma.booking.update({
+      where: { id: leg1Booking.id },
+      data: { linkedBookingId: leg2Booking.id },
+    });
+
+    await this.notificationsService.sendEventSplitConfirmation(leg1Booking);
 
     return {
       success: true,
-      bookingId: booking.id,
+      bookingId: leg1Booking.id,
       message: 'Event split booking created successfully',
-      data: booking,
+      data: leg1Booking,
     };
+  }
+
+  private roundToTwo(value: number): number {
+    return Math.round(value * 100) / 100;
   }
 
   /**

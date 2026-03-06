@@ -79,4 +79,8 @@ export class CreateEventSplitBookingDto {
   @IsOptional()
   @IsString()
   specialInstructions?: string;
+
+  @IsOptional()
+  @IsString()
+  mode?: 'DROPOFF' | 'PICKUP' | 'BOTH';
 }
