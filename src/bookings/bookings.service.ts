@@ -358,7 +358,7 @@ export class BookingsService {
             : '[RETURN LEG]',
 
           // Pricing (same tier calculation, may differ on surcharges)
-          bookingStatus: 'PENDING_REVIEW',
+          bookingStatus: status,
           baseFare: returnPricing.baseFare,
           serviceCharge: returnPricing.serviceCharge,
           bookingAdminFee: returnPricing.bookingAdminFee,
