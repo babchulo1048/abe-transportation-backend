@@ -304,10 +304,14 @@ export class BookingsService {
         serviceType: createBookingDto.serviceType,
         vehicleType: createBookingDto.vehicleType || 'SEDAN',
         distance:
-          createBookingDto.distance || Number(booking.distanceMiles) || 0,
+          createBookingDto.returnDistance || createBookingDto.distance || Number(booking.distanceMiles) || 0,
         pickupDate: createBookingDto.returnDate,
         pickupTime: createBookingDto.returnTime,
         airportCode: createBookingDto.airportCode,
+        pickupLocation:
+          createBookingDto.returnPickupLocation || createBookingDto.dropoffLocation,
+        dropoffLocation:
+          createBookingDto.returnDropoffLocation || createBookingDto.pickupLocation,
         meetAndGreet: createBookingDto.meetAndGreet,
         childSeatRearFacing: createBookingDto.childSeatRearFacing,
         childSeatForwardFacing: createBookingDto.childSeatForwardFacing,
