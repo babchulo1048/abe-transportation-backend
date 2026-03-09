@@ -144,14 +144,34 @@ export class BookingsService {
       (createBookingDto.childSeatForwardFacing || 0) > 0 ||
       (createBookingDto.boosterSeat || 0) > 0;
 
-    const hasPets = createBookingDto.petTransport === true;
+    // Validate max 2 total child seats
+    const totalChildSeats =
+      (createBookingDto.childSeatRearFacing || 0) +
+      (createBookingDto.childSeatForwardFacing || 0) +
+      (createBookingDto.boosterSeat || 0);
 
+    if (totalChildSeats > 2) {
+      throw new BadRequestException(
+        'Maximum 2 child safety seats allowed per booking. Please adjust your selection.',
+      );
+    }
+
+    // Sedan: only booster seats allowed
     if (
-      (hasChildSeats || hasPets) &&
-      createBookingDto.vehicleType === 'SEDAN'
+      createBookingDto.vehicleType === 'SEDAN' &&
+      ((createBookingDto.childSeatRearFacing || 0) > 0 ||
+        (createBookingDto.childSeatForwardFacing || 0) > 0)
     ) {
       throw new BadRequestException(
-        'Child seats and pet transport require SUV or Van vehicle type',
+        'Executive Sedan only supports Booster Seats. Rear-Facing and Forward-Facing seats require SUV or Van.',
+      );
+    }
+
+    const hasPets = createBookingDto.petTransport === true;
+
+    if (hasPets && createBookingDto.vehicleType === 'SEDAN') {
+      throw new BadRequestException(
+        'Pet transport requires SUV or Van vehicle type',
       );
     }
 
@@ -304,14 +324,19 @@ export class BookingsService {
         serviceType: createBookingDto.serviceType,
         vehicleType: createBookingDto.vehicleType || 'SEDAN',
         distance:
-          createBookingDto.returnDistance || createBookingDto.distance || Number(booking.distanceMiles) || 0,
+          createBookingDto.returnDistance ||
+          createBookingDto.distance ||
+          Number(booking.distanceMiles) ||
+          0,
         pickupDate: createBookingDto.returnDate,
         pickupTime: createBookingDto.returnTime,
         airportCode: createBookingDto.airportCode,
         pickupLocation:
-          createBookingDto.returnPickupLocation || createBookingDto.dropoffLocation,
+          createBookingDto.returnPickupLocation ||
+          createBookingDto.dropoffLocation,
         dropoffLocation:
-          createBookingDto.returnDropoffLocation || createBookingDto.pickupLocation,
+          createBookingDto.returnDropoffLocation ||
+          createBookingDto.pickupLocation,
         meetAndGreet: createBookingDto.meetAndGreet,
         childSeatRearFacing: createBookingDto.childSeatRearFacing,
         childSeatForwardFacing: createBookingDto.childSeatForwardFacing,
@@ -1406,9 +1431,10 @@ export class BookingsService {
     );
 
     // Determine the active leg's date/time
-    const activeLegDate = mode === 'PICKUP'
-      ? new Date(dto.leg2.scheduledTime)
-      : new Date(dto.leg1.scheduledTime);
+    const activeLegDate =
+      mode === 'PICKUP'
+        ? new Date(dto.leg2.scheduledTime)
+        : new Date(dto.leg1.scheduledTime);
     const activeDateStr = activeLegDate.toISOString().split('T')[0];
     const activeTimeStr = activeLegDate.toTimeString().slice(0, 5);
 
@@ -1419,7 +1445,8 @@ export class BookingsService {
       EXECUTIVE_VAN_10: 'VAN_10',
       EXECUTIVE_VAN_14: 'VAN_14',
     };
-    const pricingVehicleType = vehicleTypeMap[dto.vehicleType] || dto.vehicleType;
+    const pricingVehicleType =
+      vehicleTypeMap[dto.vehicleType] || dto.vehicleType;
 
     // Use the SAME pricing function as the quote for consistency
     const quoteInput: any = {
@@ -1438,7 +1465,8 @@ export class BookingsService {
       quoteInput.returnTime = leg2Date.toTimeString().slice(0, 5);
     }
 
-    const quoteResult = this.pricingService.calculateEventSplitQuote(quoteInput);
+    const quoteResult =
+      this.pricingService.calculateEventSplitQuote(quoteInput);
 
     // Get venue info
     const venue = this.pricingService.getVenueDetails(dto.venueId);
@@ -1469,7 +1497,9 @@ export class BookingsService {
           dropoffAddress: dto.leg1.dropoff.address,
           pickupDateTime: activeLegDate,
           baseFare: quoteResult.leg1?.subtotal || 0,
-          serviceCharge: this.roundToTwo((quoteResult.leg1?.subtotal || 0) * 0.2),
+          serviceCharge: this.roundToTwo(
+            (quoteResult.leg1?.subtotal || 0) * 0.2,
+          ),
           bookingAdminFee: 3.0,
           afterHoursSurcharge: quoteResult.leg1?.afterHoursSurcharge || 0,
           holidaySurcharge: quoteResult.leg1?.holidaySurcharge || 0,
@@ -1480,7 +1510,12 @@ export class BookingsService {
       });
 
       await this.notificationsService.sendEventSplitConfirmation(booking);
-      return { success: true, bookingId: booking.id, message: 'Event split booking created successfully', data: booking };
+      return {
+        success: true,
+        bookingId: booking.id,
+        message: 'Event split booking created successfully',
+        data: booking,
+      };
     }
 
     // =============================================
@@ -1495,7 +1530,9 @@ export class BookingsService {
           dropoffAddress: dto.leg2.dropoff.address,
           pickupDateTime: activeLegDate,
           baseFare: quoteResult.leg2?.subtotal || 0,
-          serviceCharge: this.roundToTwo((quoteResult.leg2?.subtotal || 0) * 0.2),
+          serviceCharge: this.roundToTwo(
+            (quoteResult.leg2?.subtotal || 0) * 0.2,
+          ),
           bookingAdminFee: 3.0,
           afterHoursSurcharge: quoteResult.leg2?.afterHoursSurcharge || 0,
           holidaySurcharge: quoteResult.leg2?.holidaySurcharge || 0,
@@ -1506,7 +1543,12 @@ export class BookingsService {
       });
 
       await this.notificationsService.sendEventSplitConfirmation(booking);
-      return { success: true, bookingId: booking.id, message: 'Event split booking created successfully', data: booking };
+      return {
+        success: true,
+        bookingId: booking.id,
+        message: 'Event split booking created successfully',
+        data: booking,
+      };
     }
 
     // =============================================
