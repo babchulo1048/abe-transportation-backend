@@ -7,6 +7,7 @@ import { PricingModule } from '../pricing/pricing.module';
 import { PaymentsModule } from '../payments/payments.module';
 import { BookingsScheduler } from './bookings.scheduler';
 import { ScheduleModule } from '@nestjs/schedule';
+import { FlightTrackingModule } from '../flight-tracking/flight-tracking.module';
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { ScheduleModule } from '@nestjs/schedule';
     NotificationsModule,
     DatabaseModule,
     PricingModule,
+    FlightTrackingModule,
     forwardRef(() => PaymentsModule),
   ],
   controllers: [BookingsController],

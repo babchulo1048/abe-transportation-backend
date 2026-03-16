@@ -271,6 +271,13 @@ model Booking {
   hasGlobalEntry     Boolean    @default(false)
   carryOnOnly        Boolean    @default(false)
 
+  // 🆕 Flight Tracking Fields (AviationStack integration)
+  flightStatus             String?    // 'scheduled' | 'delayed' | 'cancelled' | 'landed'
+  flightScheduledArrival   String?    // ISO datetime from schedule
+  flightEstimatedArrival   String?    // ISO datetime (live/real-time)
+  flightDelayMinutes       Int?       // Delay in minutes (0 = on time)
+  flightGate               String?    // Gate number (e.g., "C14")
+
   // Private Aviation Info
   tailNumber         String?
   pilotContact       String?
