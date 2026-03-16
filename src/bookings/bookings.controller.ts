@@ -50,6 +50,19 @@ export class BookingsController {
     return this.bookingsService.findAll(user.id, user.role, page, limit);
   }
 
+  @Get('validate-flight')
+  @Public()
+  async validateFlight(@Query('flight') flight: string) {
+    return this.bookingsService.validateFlight(flight);
+  }
+
+  @Get(':id/flight-status')
+  @Public()
+  async getFlightStatus(@Param('id') id: string) {
+    return this.bookingsService.getFlightStatus(id);
+  }
+
+
   // 🆕 Get bookings needing admin approval
   @Get('pending-admin-approval')
   @Roles(UserRole.ADMIN)

@@ -38,6 +38,9 @@ import {
 } from '../pricing/constants/pricing.constants';
 import { CreateEventSplitBookingDto } from './dto/create-event-split-booking.dto';
 import { EVENT_SPLIT_PRICING } from '../pricing/constants/pricing.constants';
+import { FlightTrackingService } from '../flight-tracking/flight-tracking.service';
+import { SmsService } from '../notifications/sms/sms.service';
+import { FlightStatus } from '../flight-tracking/flight-tracking.service';
 
 @Injectable()
 export class BookingsService {
@@ -48,6 +51,8 @@ export class BookingsService {
     private pricingService: PricingService,
     private distanceService: DistanceService,
     private notificationsService: NotificationsService,
+    private readonly flightTrackingService: FlightTrackingService,
+    private readonly smsService: SmsService,
     @Inject(forwardRef(() => PaymentsService))
     private paymentsService: PaymentsService,
   ) {}
@@ -502,6 +507,32 @@ export class BookingsService {
         include: { stops: true },
       });
 
+      // 🆕 Async flight tracking for OUTBOUND leg (non-blocking)
+      if (
+        booking.flightNumber &&
+        (booking.serviceType === 'AIRPORT_TRANSFER' ||
+          booking.serviceType === 'POINT_TO_POINT')
+      ) {
+        this.validateAndTrackFlight(booking).catch((err) =>
+          this.logger.warn(
+            `Flight tracking failed for outbound ${booking.id}: ${err.message}`,
+          ),
+        );
+      }
+
+      // 🆕 Async flight tracking for RETURN leg (non-blocking)
+      if (
+        returnBooking.flightNumber &&
+        (returnBooking.serviceType === 'AIRPORT_TRANSFER' ||
+          returnBooking.serviceType === 'POINT_TO_POINT')
+      ) {
+        this.validateAndTrackFlight(returnBooking).catch((err) =>
+          this.logger.warn(
+            `Flight tracking failed for return ${returnBooking.id}: ${err.message}`,
+          ),
+        );
+      }
+
       // Return both bookings with combined total
       return {
         booking: updatedBooking,
@@ -524,10 +555,195 @@ export class BookingsService {
     // 5. Notify admin team
     await this.notifyAdminOfNewRequest(booking);
 
+    // 🆕 6. Async flight tracking (non-blocking — booking returns instantly)
+    this.logger.log(
+      `Flight check: flightNumber=${booking.flightNumber}, serviceType=${booking.serviceType}`,
+    );
+    if (
+      booking.flightNumber &&
+      (booking.serviceType === 'AIRPORT_TRANSFER' ||
+        booking.serviceType === 'POINT_TO_POINT')
+    ) {
+      this.logger.log(`Starting async flight tracking for booking ${booking.id}`);
+      this.validateAndTrackFlight(booking).catch((err) =>
+        this.logger.warn(
+          `Flight tracking failed for booking ${booking.id}: ${err.message}`,
+        ),
+      );
+    }
+
     return {
       booking,
       message:
         'Thank you. Your request is being reviewed for availability. A confirmed quote, including our standard 20% service charge, will be sent to your email for final approval and payment.',
+    };
+  }
+
+  // ============================================================
+  // FLIGHT TRACKING — Private helper methods
+  // ============================================================
+
+  private async validateAndTrackFlight(booking: Booking): Promise<void> {
+    const flightNumber = booking.flightNumber;
+    if (!flightNumber) return;
+
+    // Extract date string from pickupDateTime (which is a Date object in Prisma)
+    const pickupDate = booking.pickupDateTime.toISOString().split('T')[0]; // "YYYY-MM-DD"
+    const isLiveMode = this.flightTrackingService.isWithin24Hours(
+      booking.pickupDateTime,
+    );
+    this.logger.log(
+      `validateAndTrackFlight: flight=${flightNumber}, date=${pickupDate}, isLiveMode=${isLiveMode}`,
+    );
+
+    if (isLiveMode) {
+      // Phase 2: Live mode — flight is within 24 hours
+      const status =
+        await this.flightTrackingService.getLiveFlightStatus(flightNumber);
+      if (!status) return;
+
+      // Save flight data to booking (Prisma syntax)
+      await this.prisma.booking.update({
+        where: { id: booking.id },
+        data: {
+          flightStatus: status.status,
+          flightEstimatedArrival: status.estimatedArrival,
+          flightDelayMinutes: status.delayMinutes,
+          flightGate: status.gate,
+        },
+      });
+
+      // "Driver Arrived" SMS — fires when flight status = 'landed'
+      if (status.status === 'landed') {
+        await this.sendDriverArrivedAlert(booking, status);
+      }
+
+      // Dispatch alert if delay > 30 min or cancelled
+      if (status.delayMinutes > 30 || status.status === 'cancelled') {
+        await this.sendDispatchAlert(booking, status);
+      }
+    } else {
+      // Phase 1: Schedule validation — flight is >24 hours away
+      const result = await this.flightTrackingService.validateFlightSchedule(
+        flightNumber,
+        pickupDate,
+      );
+
+      if (result.valid && result.scheduledArrival) {
+        await this.prisma.booking.update({
+          where: { id: booking.id },
+          data: {
+            flightScheduledArrival: result.scheduledArrival,
+            flightStatus: 'scheduled',
+          },
+        });
+      }
+    }
+  }
+
+  // Fires when flight status = 'landed' → SMS to dispatch number
+  private async sendDriverArrivedAlert(
+    booking: Booking,
+    status: FlightStatus,
+  ): Promise<void> {
+    const DISPATCH_NUMBER = '+12068953118'; // A.B.E Twilio dispatch number
+    const arrivalTime = status.estimatedArrival
+      ? new Date(status.estimatedArrival).toLocaleTimeString('en-US', {
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: true,
+        })
+      : 'NOW';
+
+    const message =
+      `✈️ FLIGHT LANDED — Booking ${booking.confirmationId}: ` +
+      `Flight ${booking.flightNumber} has landed at ${arrivalTime}. ` +
+      `Passenger: ${booking.passengerName}. ` +
+      `Pickup: ${booking.pickupAddress}. Head to arrivals now.`;
+
+    try {
+      await this.smsService.sendCustomMessage(DISPATCH_NUMBER, message);
+      this.logger.log(
+        `Driver Arrived SMS sent for booking ${booking.id} — flight ${booking.flightNumber} landed`,
+      );
+    } catch (err) {
+      this.logger.error(`Failed to send Driver Arrived SMS: ${err.message}`);
+    }
+  }
+
+  private async sendDispatchAlert(
+    booking: Booking,
+    status: FlightStatus,
+  ): Promise<void> {
+    // Log to backend — can be extended to email/SMS/webhook later
+    this.logger.warn(
+      `DISPATCH ALERT — Booking ${booking.id}: Flight ${booking.flightNumber} ` +
+        `${status.status === 'cancelled' ? 'CANCELLED' : `DELAYED ${status.delayMinutes} min`}. ` +
+        `Customer: ${booking.passengerName}. ` +
+        `New arrival: ${status.estimatedArrival}`,
+    );
+
+    // Mark booking for admin review
+    await this.prisma.booking.update({
+      where: { id: booking.id },
+      data: {
+        bookingStatus: 'PENDING_REVIEW',
+        adminReviewNotes: `AUTO-ALERT: Flight ${booking.flightNumber} ${
+          status.status === 'cancelled'
+            ? 'CANCELLED'
+            : `delayed ${status.delayMinutes} min. New arrival: ${status.estimatedArrival}`
+        }`,
+      },
+    });
+  }
+
+  async validateFlight(flightNumber: string): Promise<{
+    valid: boolean;
+    found: boolean;
+    airline?: string;
+    scheduledArrival?: string;
+    status?: string;
+    origin?: string;
+    destination?: string;
+  }> {
+    if (!flightNumber) return { valid: false, found: false };
+
+    try {
+      const result =
+        await this.flightTrackingService.getLiveFlightStatus(flightNumber);
+
+      if (!result) {
+        return { valid: true, found: false };
+      }
+
+      return {
+        valid: true,
+        found: true,
+        airline: result.airline,
+        scheduledArrival: result.scheduledArrival,
+        status: result.status,
+        origin: result.origin,
+        destination: result.destination,
+      };
+    } catch {
+      // Fail open — don't block if API is down
+      return { valid: true, found: false };
+    }
+  }
+
+  async getFlightStatus(bookingId: string) {
+    const booking = await this.prisma.booking.findUnique({
+      where: { id: bookingId },
+    });
+    if (!booking?.flightNumber) return null;
+
+    return {
+      flightNumber: booking.flightNumber,
+      status: booking.flightStatus || 'unknown',
+      scheduledArrival: booking.flightScheduledArrival,
+      estimatedArrival: booking.flightEstimatedArrival,
+      delayMinutes: booking.flightDelayMinutes || 0,
+      gate: booking.flightGate,
     };
   }
 
