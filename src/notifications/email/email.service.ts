@@ -194,6 +194,35 @@ export class EmailService {
   }
 
   /**
+   * Send admin email alert when a flight lands
+   */
+  async sendFlightLandedAlert(data: {
+    confirmationId: string;
+    flightNumber: string;
+    passengerName: string;
+    pickupAddress: string;
+    arrivalTime: string;
+    driverName?: string;
+  }): Promise<void> {
+    if (this.adminCcEmails.length === 0) return;
+    const subject = `✈️ Flight Landed — ${data.confirmationId}`;
+    const html = `
+      <h2 style="color:#1a1a1a;">✈️ Flight Landed Alert</h2>
+      <table style="border-collapse:collapse;width:100%;font-family:sans-serif;font-size:14px;">
+        <tr><td style="padding:8px;font-weight:bold;">Booking</td><td style="padding:8px;">${data.confirmationId}</td></tr>
+        <tr style="background:#f5f5f5;"><td style="padding:8px;font-weight:bold;">Flight</td><td style="padding:8px;">${data.flightNumber} — landed at ${data.arrivalTime}</td></tr>
+        <tr><td style="padding:8px;font-weight:bold;">Passenger</td><td style="padding:8px;">${data.passengerName}</td></tr>
+        <tr style="background:#f5f5f5;"><td style="padding:8px;font-weight:bold;">Pickup</td><td style="padding:8px;">${data.pickupAddress}</td></tr>
+        <tr><td style="padding:8px;font-weight:bold;">Driver</td><td style="padding:8px;">${data.driverName || '⚠️ No driver assigned yet'}</td></tr>
+      </table>
+      <p style="margin-top:16px;color:#555;">Driver has been notified via SMS and should head to arrivals now.</p>
+    `;
+    for (const adminEmail of this.adminCcEmails) {
+      await this.smtpService.sendEmail(adminEmail, subject, html).catch(() => {});
+    }
+  }
+
+  /**
    * Send admin notification about pending charge account payment
    */
   async sendAdminChargeAccountNotification(

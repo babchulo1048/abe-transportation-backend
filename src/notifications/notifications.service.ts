@@ -582,6 +582,53 @@ export class NotificationsService {
     }
   }
 
+  /**
+   * Notify assigned driver via SMS + admin via email when a flight lands
+   */
+  async notifyFlightLanded(booking: any, status: any): Promise<void> {
+    const arrivalTime = status.estimatedArrival
+      ? new Date(status.estimatedArrival).toLocaleTimeString('en-US', {
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: true,
+        })
+      : 'NOW';
+
+    const driverPhone = booking.driver?.user?.phone;
+    const driverName = booking.driver?.user?.name;
+
+    // SMS → assigned driver
+    if (driverPhone) {
+      const msg =
+        `✈️ FLIGHT LANDED — Booking ${booking.confirmationId}: ` +
+        `Flight ${booking.flightNumber} landed at ${arrivalTime}. ` +
+        `Passenger: ${booking.passengerName}. ` +
+        `Pickup: ${booking.pickupAddress}. Head to arrivals NOW.`;
+      await this.smsService
+        .sendCustomMessage(driverPhone, msg)
+        .catch((err) =>
+          this.logger.error(`Failed to send landed SMS to driver: ${err.message}`),
+        );
+      this.logger.log(`Flight landed SMS sent to driver ${driverName} for ${booking.confirmationId}`);
+    } else {
+      this.logger.warn(`No driver assigned for ${booking.confirmationId} — skipping driver SMS`);
+    }
+
+    // Email → admin
+    await this.emailService
+      .sendFlightLandedAlert({
+        confirmationId: booking.confirmationId,
+        flightNumber: booking.flightNumber,
+        passengerName: booking.passengerName,
+        pickupAddress: booking.pickupAddress,
+        arrivalTime,
+        driverName,
+      })
+      .catch((err) =>
+        this.logger.error(`Failed to send admin flight landed email: ${err.message}`),
+      );
+  }
+
   async sendEventSplitConfirmation(booking: any) {
     // Send email confirmation for Event Split booking
     try {
