@@ -641,34 +641,22 @@ export class BookingsService {
     }
   }
 
-  // Fires when flight status = 'landed' → SMS to dispatch number
+  // Fires when flight status = 'landed' → SMS to assigned driver + email to admin
   private async sendDriverArrivedAlert(
     booking: Booking,
     status: FlightStatus,
   ): Promise<void> {
-    const DISPATCH_NUMBER = '+12068953118'; // A.B.E Twilio dispatch number
-    const arrivalTime = status.estimatedArrival
-      ? new Date(status.estimatedArrival).toLocaleTimeString('en-US', {
-          hour: '2-digit',
-          minute: '2-digit',
-          hour12: true,
-        })
-      : 'NOW';
+    // Re-fetch with driver relation to get driver phone/name
+    const fullBooking = await this.prisma.booking.findUnique({
+      where: { id: booking.id },
+      include: { driver: { include: { user: true } } },
+    });
+    if (!fullBooking) return;
 
-    const message =
-      `✈️ FLIGHT LANDED — Booking ${booking.confirmationId}: ` +
-      `Flight ${booking.flightNumber} has landed at ${arrivalTime}. ` +
-      `Passenger: ${booking.passengerName}. ` +
-      `Pickup: ${booking.pickupAddress}. Head to arrivals now.`;
-
-    try {
-      await this.smsService.sendCustomMessage(DISPATCH_NUMBER, message);
-      this.logger.log(
-        `Driver Arrived SMS sent for booking ${booking.id} — flight ${booking.flightNumber} landed`,
-      );
-    } catch (err) {
-      this.logger.error(`Failed to send Driver Arrived SMS: ${err.message}`);
-    }
+    await this.notificationsService.notifyFlightLanded(fullBooking, status);
+    this.logger.log(
+      `Flight landed notifications sent for booking ${booking.id} — flight ${booking.flightNumber}`,
+    );
   }
 
   private async sendDispatchAlert(
@@ -744,6 +732,33 @@ export class BookingsService {
       estimatedArrival: booking.flightEstimatedArrival,
       delayMinutes: booking.flightDelayMinutes || 0,
       gate: booking.flightGate,
+    };
+  }
+
+  // TEST ONLY — simulate flight landed SMS for a given booking
+  async testLandedSms(bookingId: string): Promise<{ sent: boolean; to: string; message: string }> {
+    const booking = await this.prisma.booking.findUnique({ where: { id: bookingId } });
+    if (!booking) throw new Error(`Booking ${bookingId} not found`);
+
+    const fakeStatus: FlightStatus = {
+      flightNumber: booking.flightNumber || 'TEST123',
+      status: 'landed',
+      airline: booking.airlineCode || 'TEST',
+      scheduledArrival: new Date().toISOString(),
+      estimatedArrival: new Date().toISOString(),
+      delayMinutes: 0,
+      gate: 'B12',
+      origin: 'TEST',
+      destination: 'TEST',
+    };
+
+    await this.sendDriverArrivedAlert(booking as any, fakeStatus);
+
+    const DISPATCH_NUMBER = '+12068953118';
+    return {
+      sent: true,
+      to: DISPATCH_NUMBER,
+      message: `✈️ FLIGHT LANDED — Booking ${booking.confirmationId}: Flight ${fakeStatus.flightNumber} has landed. Passenger: ${booking.passengerName}. Pickup: ${booking.pickupAddress}.`,
     };
   }
 

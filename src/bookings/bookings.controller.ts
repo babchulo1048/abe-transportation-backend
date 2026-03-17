@@ -62,6 +62,13 @@ export class BookingsController {
     return this.bookingsService.getFlightStatus(id);
   }
 
+  // TEST ONLY — fire landed SMS for a booking without waiting for a real flight
+  @Post(':id/test-landed-sms')
+  @Public()
+  async testLandedSms(@Param('id') id: string) {
+    return this.bookingsService.testLandedSms(id);
+  }
+
 
   // 🆕 Get bookings needing admin approval
   @Get('pending-admin-approval')

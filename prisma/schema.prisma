@@ -8,108 +8,34 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum UserRole {
-  ADMIN
-  SUPERVISOR
-  DRIVER
-  CUSTOMER
-}
-
-enum TripDirection {
-  ARRIVAL
-  DEPARTURE
-}
-
-enum DriverStatus {
-  AVAILABLE
-  ON_TRIP
-  OFFLINE
-}
-
-enum ServiceType {
-  AIRPORT_TRANSFER
-  PRIVATE_AVIATION
-  POINT_TO_POINT
-  CRUISE_LEISURE
-  SPECIAL_EVENTS
-  AS_DIRECTED_HOURLY
-  SPECIAL_EVENT_SPLIT
-}
-
-enum VehicleType {
-  SEDAN
-  SUV
-  VAN_10
-  VAN_14
-}
-
-enum BookingStatus {
-  PENDING_REVIEW        // Initial submission
-  PENDING_ADMIN_APPROVAL
-  QUOTE_SENT           // Admin sent quote to customer
-  QUOTE_APPROVED       // Customer approved quote
-  PAYMENT_RECEIVED     // Payment completed
-  CONFIRMED            // Booking confirmed and scheduled
-  DRIVER_ASSIGNED      // Driver assigned to booking
-  IN_PROGRESS          // Trip in progress
-  COMPLETED            // Trip completed
-  CANCELLED            // Booking cancelled
-  REJECTED             // Admin rejected booking
-}
-
-enum BookingType {
-  AIRPORT_TRANSFER
-  HOURLY_CHARTER
-}
-
-enum VehicleStatus {
-  ACTIVE
-  INACTIVE
-  MAINTENANCE
-  IN_USE
-}
-
-enum PaymentStatus {
-  UNPAID
-  PAID
-  FAILED
-  REFUNDED
-}
-
-// Better Auth User Model
 model User {
-  id            String    @id @default(uuid())
-  email         String    @unique
-  secondaryEmail String?                    // ✅ ADD THIS - CC email for notifications
-  emailVerified Boolean   @default(false)
-  name          String
-  firstName     String                    
-  lastName      String                    
-  phone         String?
-  countryCode   String    @default("+1")
-  whatsappEnabled Boolean @default(false)
-  role          UserRole  @default(CUSTOMER)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-
-  // Better Auth Relations
-  accounts      Account[]
-  sessions      Session[]
-
-  // Application Relations
-  driverProfile DriverProfile?
-  bookings      Booking[]
-  devices       NotificationDevice[]
-  notifications Notification[]
+  id              String               @id @default(uuid())
+  email           String               @unique
+  emailVerified   Boolean              @default(false)
+  name            String
+  phone           String?
+  role            UserRole             @default(CUSTOMER)
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  countryCode     String               @default("+1")
+  whatsappEnabled Boolean              @default(false)
+  secondaryEmail  String?
+  firstName       String
+  lastName        String
+  accounts        Account[]
+  bookings        Booking[]
+  driverProfile   DriverProfile?
+  devices         NotificationDevice[]
+  notifications   Notification[]
+  sessions        Session[]
 
   @@index([email])
   @@index([phone])
   @@map("user")
 }
 
-// Better Auth Account Model
 model Account {
-  id           String  @id @default(uuid())
+  id           String    @id @default(uuid())
   userId       String
   accountId    String
   providerId   String
@@ -118,14 +44,12 @@ model Account {
   idToken      String?
   expiresAt    DateTime?
   password     String?
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([providerId, accountId])
   @@map("account")
 }
 
-// Better Auth Session Model
 model Session {
   id        String   @id @default(uuid())
   userId    String
@@ -135,15 +59,13 @@ model Session {
   token     String   @unique
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([token])
   @@map("session")
 }
 
-// Better Auth Verification Model
 model Verification {
   id         String   @id @default(uuid())
   identifier String
@@ -165,172 +87,120 @@ model DriverProfile {
   status              DriverStatus @default(OFFLINE)
   createdAt           DateTime     @default(now())
   updatedAt           DateTime     @updatedAt
-
-  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  bookings Booking[]
+  bookings            Booking[]
+  user                User         @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([status])
   @@map("driver_profiles")
 }
 
-// Multi-stop feature
 model BookingStop {
-  id          String   @id @default(uuid())
-  bookingId   String
-  booking     Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  address     String
-  stopOrder   Int      // 1, 2, 3... for stop sequence
-  createdAt   DateTime @default(now())
+  id        String   @id @default(uuid())
+  bookingId String
+  address   String
+  stopOrder Int
+  createdAt DateTime @default(now())
+  booking   Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 
   @@index([bookingId])
   @@map("booking_stops")
 }
 
 model Booking {
-  id                 String        @id @default(uuid())
-  type               BookingType?
-  confirmationId     String        @unique
-
-  // Customer Information
-  userId             String?
-  passengerName      String
-  passengerPhone     String
-  passengerEmail     String?
-  secondaryEmail     String?            // CC for travel arranger / exec assistant
-  passengerCountryCode String  @default("+1")
-  passengerWhatsapp  Boolean  @default(false)
-
-  // Trip Details
-  pickupAddress      String
-  dropoffAddress     String?
-  pickupDateTime     DateTime
-  returnDateTime     DateTime? 
-  hours              Int?          // For HOURLY_CHARTER only
-  airportCode        String?       // SEA, PAE, BFI for airport transfers
-  passengerCount     Int?
-  luggageCount       Int?
-  rateType           String?       // STANDARD or PAE
-
-  // Trip direction for airport transfers
-  tripDirection     TripDirection?
-
-  // Assignment
-  driverId           String?
-  vehicleId          String?
-
-  // Additional
-  specialInstructions String?
-
-  calculatedFare Float?
-  payment        Payment?
-
-  // Trip calculation fields
-  distanceMiles     Decimal?     @db.Decimal(10, 2)
-
-  // Service and vehicle type
-  serviceType           ServiceType   @default(AIRPORT_TRANSFER)
-  vehicleType           String?       // SEDAN, SUV, VAN_10, VAN_14
-  bookingStatus         BookingStatus @default(PENDING_REVIEW)
-
-  // Pricing breakdown fields
-  baseFare              Decimal   @db.Decimal(10, 2)
-  bookingAdminFee       Decimal   @default(2.00) @db.Decimal(10, 2)
-  serviceCharge         Decimal   @db.Decimal(10, 2) // 20% of baseFare
-  afterHoursSurcharge   Decimal   @default(0.00) @db.Decimal(10, 2)
-  holidaySurcharge      Decimal   @default(0.00) @db.Decimal(10, 2)
-  estimatedTotal        Decimal   @db.Decimal(10, 2)
-  finalQuoteAmount      Decimal?  @db.Decimal(10, 2) // Set by admin
-
-  // Multi-stop fields
-  stops               BookingStop[]
-  additionalStopFee   Decimal   @default(0.00) @db.Decimal(10, 2)
-
-  // Premium upgrades
-  meetAndGreet          Boolean   @default(false)
-  childSeatRearFacing   Int       @default(0) // Quantity
-  childSeatForwardFacing Int      @default(0) // Quantity
-  boosterSeat           Int       @default(0) // Quantity
-  petTransport          Boolean   @default(false)
-
-  // Workflow tracking
-  quoteEmailSentAt      DateTime?
-  quoteApprovedAt       DateTime?
-  adminReviewedBy       String?   // User ID who reviewed
-  adminReviewNotes      String?   @db.Text
-
-  // Airport/FBO Information
-  airportType        String?    // 'commercial' | 'private' | 'regional'
-  fboTerminal        String?    // Specific FBO ID
-
-  meetAndGreetPlaneside   Boolean  @default(false)
-
-  // Commercial Flight Info
-  airlineCode        String?
-  flightNumber       String?
-  hasGlobalEntry     Boolean    @default(false)
-  carryOnOnly        Boolean    @default(false)
-
-  // 🆕 Flight Tracking Fields (AviationStack integration)
-  flightStatus             String?    // 'scheduled' | 'delayed' | 'cancelled' | 'landed'
-  flightScheduledArrival   String?    // ISO datetime from schedule
-  flightEstimatedArrival   String?    // ISO datetime (live/real-time)
-  flightDelayMinutes       Int?       // Delay in minutes (0 = on time)
-  flightGate               String?    // Gate number (e.g., "C14")
-
-  // Private Aviation Info
-  tailNumber         String?
-  pilotContact       String?
-
-   // Google Calendar Integration
-  calendarEventId       String?  
-
-  // Round Trip Support
-  isRoundTrip        Boolean   @default(false)
-  linkedBookingId    String?   // Links outbound ↔ return bookings
-  tripLeg            String?   // "OUTBOUND" or "RETURN"
-
-   // Event Split meeting point
-  meetingPointVenueId   String?   // lumen-field, t-mobile-park, climate-pledge
-  meetingPointAddress   String?   // Custom or suggested address
-  meetingPointNotes     String?   // Additional driver instructions
-
-   // Wait time tracking
-  waitTimeMinutes       Int?      @default(0)
-  waitTimeFee           Decimal?  @default(0.00) @db.Decimal(10, 2)
-
-   // Pier/Cruise fields
-  pierPickup       String?
-  pierDropoff      String?
-  pierSurcharge    Decimal? @default(0) @db.Decimal(10, 2)
-
-    // Event Split specific fields
-  leg2Data          Json?         // Stores leg 2 pickup/dropoff/time info
-  venueId           String?       // Reference to venue (lumen-field, tmobile-park, etc.)
-  venueName         String?       // Display name of venue
-  meetingPoint      String?       // Post-event meeting point for chauffeur
-  leg1Price         Float?        // Price for drop-off leg
-  leg2Price         Float?        // Price for return leg (includes event premium)
-  eventPremium      Float?        // Event premium amount
-  leg1Distance      Float?        // Distance in miles for leg 1
-  leg2Distance      Float?        // Distance in miles for leg 2
-
-  // Timestamps
-  createdAt          DateTime      @default(now())
-  updatedAt          DateTime      @updatedAt
-
-  // Relations
-  user    User?           @relation(fields: [userId], references: [id])
-  driver  DriverProfile?  @relation(fields: [driverId], references: [id])
-  vehicle Vehicle?        @relation(fields: [vehicleId], references: [id])
-
-    // 🆕 Admin Approval Fields
-  requiresAdminApproval Boolean @default(false)
-  approvedBy           String?
-  approvedAt           DateTime?
-  rejectedBy           String?
-  rejectedAt           DateTime?
-  rejectionReason      String?
+  id                     String         @id @default(uuid())
+  type                   BookingType?
+  confirmationId         String         @unique
+  userId                 String?
+  passengerName          String
+  passengerPhone         String
+  passengerEmail         String?
+  pickupAddress          String
+  dropoffAddress         String?
+  pickupDateTime         DateTime
+  hours                  Int?
+  airportCode            String?
+  passengerCount         Int?
+  luggageCount           Int?
+  rateType               String?
+  driverId               String?
+  vehicleId              String?
+  specialInstructions    String?
+  calculatedFare         Float?
+  distanceMiles          Decimal?       @db.Decimal(10, 2)
+  serviceType            ServiceType    @default(AIRPORT_TRANSFER)
+  vehicleType            String?
+  bookingStatus          BookingStatus  @default(PENDING_REVIEW)
+  baseFare               Decimal        @db.Decimal(10, 2)
+  bookingAdminFee        Decimal        @default(2.00) @db.Decimal(10, 2)
+  serviceCharge          Decimal        @db.Decimal(10, 2)
+  afterHoursSurcharge    Decimal        @default(0.00) @db.Decimal(10, 2)
+  holidaySurcharge       Decimal        @default(0.00) @db.Decimal(10, 2)
+  estimatedTotal         Decimal        @db.Decimal(10, 2)
+  finalQuoteAmount       Decimal?       @db.Decimal(10, 2)
+  additionalStopFee      Decimal        @default(0.00) @db.Decimal(10, 2)
+  meetAndGreet           Boolean        @default(false)
+  childSeatRearFacing    Int            @default(0)
+  childSeatForwardFacing Int            @default(0)
+  boosterSeat            Int            @default(0)
+  petTransport           Boolean        @default(false)
+  quoteEmailSentAt       DateTime?
+  quoteApprovedAt        DateTime?
+  adminReviewedBy        String?
+  adminReviewNotes       String?
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
+  airlineCode            String?
+  airportType            String?
+  carryOnOnly            Boolean        @default(false)
+  fboTerminal            String?
+  flightNumber           String?
+  hasGlobalEntry         Boolean        @default(false)
+  pilotContact           String?
+  tailNumber             String?
+  calendarEventId        String?
+  isRoundTrip            Boolean        @default(false)
+  linkedBookingId        String?
+  tripLeg                String?
+  returnDateTime         DateTime?
+  meetingPointAddress    String?
+  meetingPointNotes      String?
+  meetingPointVenueId    String?
+  waitTimeFee            Decimal?       @default(0.00) @db.Decimal(10, 2)
+  waitTimeMinutes        Int?           @default(0)
+  pierDropoff            String?
+  pierPickup             String?
+  pierSurcharge          Decimal?       @default(0) @db.Decimal(10, 2)
+  passengerCountryCode   String         @default("+1")
+  passengerWhatsapp      Boolean        @default(false)
+  secondaryEmail         String?
+  approvedAt             DateTime?
+  approvedBy             String?
+  rejectedAt             DateTime?
+  rejectedBy             String?
+  rejectionReason        String?
+  requiresAdminApproval  Boolean        @default(false)
+  tripDirection          TripDirection?
+  meetAndGreetPlaneside  Boolean        @default(false)
+  eventPremium           Float?
+  leg1Distance           Float?
+  leg1Price              Float?
+  leg2Data               Json?
+  leg2Distance           Float?
+  leg2Price              Float?
+  meetingPoint           String?
+  venueId                String?
+  venueName              String?
+  flightDelayMinutes     Int?
+  flightEstimatedArrival String?
+  flightGate             String?
+  flightScheduledArrival String?
+  flightStatus           String?
+  stops                  BookingStop[]
+  driver                 DriverProfile? @relation(fields: [driverId], references: [id])
+  user                   User?          @relation(fields: [userId], references: [id])
+  vehicle                Vehicle?       @relation(fields: [vehicleId], references: [id])
+  payment                Payment?
 
   @@index([userId])
   @@index([driverId])
@@ -350,10 +220,8 @@ model Vehicle {
   status        VehicleStatus @default(ACTIVE)
   imageFilename String?
   description   String?
-
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
-
   bookings      Booking[]
 
   @@index([status])
@@ -362,25 +230,19 @@ model Vehicle {
 }
 
 model NotificationDevice {
-  id String @id @default(uuid())
-
-  userId String
-
+  id        String   @id @default(uuid())
+  userId    String
   createdAt DateTime @default(now())
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("notification_devices")
 }
 
 model Notification {
-  id String @id @default(uuid())
-
-  userId String
-
+  id        String   @id @default(uuid())
+  userId    String
   createdAt DateTime @default(now())
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("notifications")
 }
@@ -398,30 +260,93 @@ model PricingSettings {
 }
 
 model Payment {
-  id              String        @id @default(uuid())
-  bookingId       String        @unique
-  squarePaymentId String?       @unique
-  amount          Float
-  currency        String        @default("USD")
-  status          PaymentStatus @default(UNPAID)
-  paidAt          DateTime?
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
-  // Payment method identifier
-  paymentMethod   String        @default("SQUARE")  // Values: "SQUARE", "PAYPAL", "CHARGE_ACCOUNT"
-   // PayPal fields (NEW)
-  paypalOrderId   String?       @unique  // The PayPal Order ID
-  paypalPayerId   String?                // The Payer ID from approval
-  paypalCaptureId String?       @unique  // The Capture transaction ID
-  paypalVaultToken String?               // Token for future payments (vaulting)
-  
-  // VIP/Corporate account fields (NEW)
-  accountNumber   String?                // For "Charge My Account" method
-  accountNotes    String?                // Admin notes for manual processing
-
-  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  id               String        @id @default(uuid())
+  bookingId        String        @unique
+  squarePaymentId  String?       @unique
+  amount           Float
+  currency         String        @default("USD")
+  status           PaymentStatus @default(UNPAID)
+  paidAt           DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  accountNotes     String?
+  accountNumber    String?
+  paymentMethod    String        @default("SQUARE")
+  paypalCaptureId  String?       @unique
+  paypalOrderId    String?       @unique
+  paypalPayerId    String?
+  paypalVaultToken String?
+  booking          Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 
   @@index([bookingId])
   @@index([squarePaymentId])
   @@map("payment")
+}
+
+enum UserRole {
+  ADMIN
+  SUPERVISOR
+  DRIVER
+  CUSTOMER
+}
+
+enum TripDirection {
+  ARRIVAL
+  DEPARTURE
+}
+
+enum DriverStatus {
+  AVAILABLE
+  ON_TRIP
+  OFFLINE
+}
+
+enum ServiceType {
+  AIRPORT_TRANSFER
+  POINT_TO_POINT
+  CRUISE_LEISURE
+  SPECIAL_EVENTS
+  AS_DIRECTED_HOURLY
+  SPECIAL_EVENT_SPLIT
+  PRIVATE_AVIATION
+}
+
+enum VehicleType {
+  SEDAN
+  SUV
+  VAN_10
+  VAN_14
+}
+
+enum BookingStatus {
+  PENDING_REVIEW
+  QUOTE_SENT
+  QUOTE_APPROVED
+  PAYMENT_RECEIVED
+  CONFIRMED
+  DRIVER_ASSIGNED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  REJECTED
+  PENDING_ADMIN_APPROVAL
+}
+
+enum BookingType {
+  AIRPORT_TRANSFER
+  HOURLY_CHARTER
+}
+
+enum VehicleStatus {
+  ACTIVE
+  INACTIVE
+  MAINTENANCE
+  IN_USE
+}
+
+enum PaymentStatus {
+  UNPAID
+  PAID
+  FAILED
+  REFUNDED
 }
