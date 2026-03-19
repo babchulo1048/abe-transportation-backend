@@ -600,7 +600,20 @@ export class BookingsService {
       // Phase 2: Live mode — flight is within 24 hours
       const status =
         await this.flightTrackingService.getLiveFlightStatus(flightNumber);
-      if (!status) return;
+      if (!status) {
+        // Day-of: flight still not found — notify admin + remind customer
+        this.logger.warn(
+          `Day-of flight not found: booking ${booking.id}, flight ${flightNumber}`,
+        );
+        this.notificationsService
+          .notifyManualFlightDayOf(booking)
+          .catch((err) =>
+            this.logger.warn(
+              `Day-of manual alert failed for ${booking.id}: ${err.message}`,
+            ),
+          );
+        return;
+      }
 
       // Save flight data to booking (Prisma syntax)
       await this.prisma.booking.update({
@@ -637,6 +650,22 @@ export class BookingsService {
             flightStatus: 'scheduled',
           },
         });
+      } else {
+        // Flight not found on schedule — flag as manual entry
+        await this.prisma.booking.update({
+          where: { id: booking.id },
+          data: { flightManualEntry: true, flightStatus: 'manual' },
+        });
+        this.logger.warn(
+          `Manual flight entry: booking ${booking.id}, flight ${flightNumber} not found in schedule`,
+        );
+        this.notificationsService
+          .notifyManualFlightEntry(booking)
+          .catch((err) =>
+            this.logger.warn(
+              `Manual flight alert failed for ${booking.id}: ${err.message}`,
+            ),
+          );
       }
     }
   }

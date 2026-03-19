@@ -196,6 +196,7 @@ model Booking {
   flightGate             String?
   flightScheduledArrival String?
   flightStatus           String?
+  flightManualEntry      Boolean        @default(false)
   stops                  BookingStop[]
   driver                 DriverProfile? @relation(fields: [driverId], references: [id])
   user                   User?          @relation(fields: [userId], references: [id])
