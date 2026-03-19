@@ -223,6 +223,39 @@ export class EmailService {
   }
 
   /**
+   * Send admin alert when a flight number cannot be verified
+   */
+  async sendManualFlightAlert(data: {
+    confirmationId: string;
+    flightNumber: string;
+    passengerName: string;
+    passengerPhone: string;
+    pickupDateTime: string;
+    pickupAddress: string;
+    isDayOf?: boolean;
+  }): Promise<void> {
+    if (this.adminCcEmails.length === 0) return;
+    const tag = data.isDayOf ? '🚨 Day-Of' : '⚠️ Manual Entry';
+    const subject = `${tag} — Unverified Flight ${data.flightNumber} — ${data.confirmationId}`;
+    const html = `
+      <h2 style="color:#1a1a1a;">${tag}: Flight Verification Required</h2>
+      <p style="color:#555;font-family:sans-serif;">The following booking has an unverified flight number. Manual follow-up is required.</p>
+      <table style="border-collapse:collapse;width:100%;font-family:sans-serif;font-size:14px;">
+        <tr><td style="padding:8px;font-weight:bold;">Booking</td><td style="padding:8px;">${data.confirmationId}</td></tr>
+        <tr style="background:#f5f5f5;"><td style="padding:8px;font-weight:bold;">Flight</td><td style="padding:8px;">${data.flightNumber} — ⚠️ Not verified</td></tr>
+        <tr><td style="padding:8px;font-weight:bold;">Passenger</td><td style="padding:8px;">${data.passengerName}</td></tr>
+        <tr style="background:#f5f5f5;"><td style="padding:8px;font-weight:bold;">Phone</td><td style="padding:8px;">${data.passengerPhone}</td></tr>
+        <tr><td style="padding:8px;font-weight:bold;">Pickup Time</td><td style="padding:8px;">${data.pickupDateTime}</td></tr>
+        <tr style="background:#f5f5f5;"><td style="padding:8px;font-weight:bold;">Pickup Location</td><td style="padding:8px;">${data.pickupAddress}</td></tr>
+      </table>
+      <p style="margin-top:16px;color:#c00;font-family:sans-serif;font-weight:bold;">Action Required: Please contact the passenger to confirm their correct flight number or arrival time.</p>
+    `;
+    for (const adminEmail of this.adminCcEmails) {
+      await this.smtpService.sendEmail(adminEmail, subject, html).catch(() => {});
+    }
+  }
+
+  /**
    * Send admin notification about pending charge account payment
    */
   async sendAdminChargeAccountNotification(

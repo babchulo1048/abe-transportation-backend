@@ -629,6 +629,48 @@ export class NotificationsService {
       );
   }
 
+  /**
+   * Admin alert when Phase 1 background check can't verify flight (advance booking)
+   */
+  async notifyManualFlightEntry(booking: any): Promise<void> {
+    const pickupDateTime = this.formatDateTime(booking.pickupDateTime);
+    await this.emailService
+      .sendManualFlightAlert({
+        confirmationId: booking.confirmationId,
+        flightNumber: booking.flightNumber || 'N/A',
+        passengerName: booking.passengerName || 'Valued Customer',
+        passengerPhone: booking.passengerPhone || 'N/A',
+        pickupDateTime,
+        pickupAddress: booking.pickupAddress || 'TBD',
+        isDayOf: false,
+      })
+      .catch((err) =>
+        this.logger.warn(`Manual flight email failed: ${err.message}`),
+      );
+  }
+
+  /**
+   * Day-of alert when Phase 2 live check still can't find the flight
+   * Notifies admin only via email
+   */
+  async notifyManualFlightDayOf(booking: any): Promise<void> {
+    const pickupDateTime = this.formatDateTime(booking.pickupDateTime);
+
+    await this.emailService
+      .sendManualFlightAlert({
+        confirmationId: booking.confirmationId,
+        flightNumber: booking.flightNumber || 'N/A',
+        passengerName: booking.passengerName || 'Valued Customer',
+        passengerPhone: booking.passengerPhone || 'N/A',
+        pickupDateTime,
+        pickupAddress: booking.pickupAddress || 'TBD',
+        isDayOf: true,
+      })
+      .catch((err) =>
+        this.logger.warn(`Day-of manual flight email failed: ${err.message}`),
+      );
+  }
+
   async sendEventSplitConfirmation(booking: any) {
     // Send email confirmation for Event Split booking
     try {
