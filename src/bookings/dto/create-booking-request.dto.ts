@@ -154,19 +154,19 @@ export class CreateBookingRequestDto {
   @IsOptional()
   @IsInt()
   @Min(0)
-  @Max(2)
+  @Max(3)
   childSeatRearFacing?: number;
 
   @IsOptional()
   @IsInt()
   @Min(0)
-  @Max(2)
+  @Max(3)
   childSeatForwardFacing?: number;
 
   @IsOptional()
   @IsInt()
   @Min(0)
-  @Max(2)
+  @Max(3)
   boosterSeat?: number;
 
   @IsOptional()
