@@ -149,21 +149,24 @@ export class BookingsService {
       (createBookingDto.childSeatForwardFacing || 0) > 0 ||
       (createBookingDto.boosterSeat || 0) > 0;
 
-    // Validate max 2 total child seats
+    // Validate total child seats — Sedan: max 2 (Booster only), SUV/Van: max 3
     const totalChildSeats =
       (createBookingDto.childSeatRearFacing || 0) +
       (createBookingDto.childSeatForwardFacing || 0) +
       (createBookingDto.boosterSeat || 0);
 
-    if (totalChildSeats > 2) {
+    const isSedan = createBookingDto.vehicleType === 'SEDAN';
+    const maxChildSeats = isSedan ? 2 : 3;
+
+    if (totalChildSeats > maxChildSeats) {
       throw new BadRequestException(
-        'Maximum 2 child safety seats allowed per booking. Please adjust your selection.',
+        `Maximum ${maxChildSeats} child safety seats allowed for ${isSedan ? 'Executive Sedan' : 'this vehicle'}. Please adjust your selection.`,
       );
     }
 
     // Sedan: only booster seats allowed
     if (
-      createBookingDto.vehicleType === 'SEDAN' &&
+      isSedan &&
       ((createBookingDto.childSeatRearFacing || 0) > 0 ||
         (createBookingDto.childSeatForwardFacing || 0) > 0)
     ) {
