@@ -132,7 +132,7 @@ model Booking {
   vehicleType            String?
   bookingStatus          BookingStatus  @default(PENDING_REVIEW)
   baseFare               Decimal        @db.Decimal(10, 2)
-  bookingAdminFee        Decimal        @default(2.00) @db.Decimal(10, 2)
+  bookingAdminFee        Decimal        @default(3.00) @db.Decimal(10, 2)
   serviceCharge          Decimal        @db.Decimal(10, 2)
   afterHoursSurcharge    Decimal        @default(0.00) @db.Decimal(10, 2)
   holidaySurcharge       Decimal        @default(0.00) @db.Decimal(10, 2)
@@ -282,6 +282,27 @@ model Payment {
   @@index([bookingId])
   @@index([squarePaymentId])
   @@map("payment")
+}
+
+model ContactMessage {
+  id        String               @id @default(uuid())
+  name      String
+  email     String
+  phone     String?
+  message   String               @db.Text
+  status    ContactMessageStatus @default(UNREAD)
+  createdAt DateTime             @default(now())
+  updatedAt DateTime             @updatedAt
+
+  @@index([status])
+  @@index([createdAt])
+  @@map("contact_messages")
+}
+
+enum ContactMessageStatus {
+  UNREAD
+  READ
+  ARCHIVED
 }
 
 enum UserRole {

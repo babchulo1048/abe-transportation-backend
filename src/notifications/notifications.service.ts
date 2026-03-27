@@ -200,6 +200,23 @@ export class NotificationsService {
         vehicleType: booking.vehicleType,
         passengerCount: booking.passengerCount,
         specialInstructions: booking.specialInstructions,
+        // Dispatch consolidation fields
+        childSeatRearFacing: booking.childSeatRearFacing,
+        childSeatForwardFacing: booking.childSeatForwardFacing,
+        boosterSeat: booking.boosterSeat,
+        luggageCount: booking.luggageCount,
+        tripDirection: booking.tripDirection,
+        isRoundTrip: booking.isRoundTrip,
+        meetAndGreet: booking.meetAndGreet,
+        flightNumber: booking.flightNumber,
+        airlineCode: booking.airlineCode,
+        paymentMethod: booking.paymentMethod,
+        estimatedTotal: booking.estimatedTotal,
+        baseFare: booking.baseFare,
+        serviceCharge: booking.serviceCharge,
+        bookingAdminFee: booking.bookingAdminFee,
+        additionalStopFee: booking.additionalStopFee,
+        stops: booking.stops,
       });
 
       if (eventId) {
@@ -347,6 +364,23 @@ export class NotificationsService {
           driverPhone: driver.phone,
           vehicleInfo: `${vehicle.make} ${vehicle.model} - ${vehicle.licensePlate}`,
           bookingStatus: 'DRIVER_ASSIGNED',
+          // Dispatch consolidation fields
+          childSeatRearFacing: booking.childSeatRearFacing,
+          childSeatForwardFacing: booking.childSeatForwardFacing,
+          boosterSeat: booking.boosterSeat,
+          luggageCount: booking.luggageCount,
+          tripDirection: booking.tripDirection,
+          isRoundTrip: booking.isRoundTrip,
+          meetAndGreet: booking.meetAndGreet,
+          flightNumber: booking.flightNumber,
+          airlineCode: booking.airlineCode,
+          paymentMethod: booking.paymentMethod,
+          estimatedTotal: booking.estimatedTotal,
+          baseFare: booking.baseFare,
+          serviceCharge: booking.serviceCharge,
+          bookingAdminFee: booking.bookingAdminFee,
+          additionalStopFee: booking.additionalStopFee,
+          stops: booking.stops,
         });
       }
     } catch (error) {
