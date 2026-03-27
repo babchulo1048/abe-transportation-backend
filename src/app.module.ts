@@ -12,6 +12,7 @@ import { PaymentsModule } from './payments/payments.module';
 import { PricingModule } from './pricing/pricing.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { DashboardModule } from './dashboard/dashboard.module';
+import { ContactMessagesModule } from './contact-messages/contact-messages.module';
 import { HealthController } from './health/health.controller';
 
 @Module({
@@ -29,6 +30,7 @@ import { HealthController } from './health/health.controller';
     PricingModule,
     NotificationsModule,
     DashboardModule,
+    ContactMessagesModule,
   ],
   controllers: [AppController, HealthController],
   providers: [AppService],

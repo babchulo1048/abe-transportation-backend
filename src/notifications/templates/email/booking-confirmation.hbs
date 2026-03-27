@@ -152,40 +152,25 @@
 
       <p>Thank you for choosing
         <strong>Absolute Best Executives (A.B.E.)</strong>. We have received
-        your online reservation request (Reference:
-        <strong>#{{confirmationId}}</strong>).</p>
-
-      <div class='warning-box'>
-        <h3>⚠️ PLEASE NOTE: THIS IS NOT A CONFIRMATION</h3>
-        <p>This is a
-          <strong>Reservation Request</strong>. Service is not guaranteed until
-          it has been reviewed for availability and officially accepted by the
-          A.B.E. team. By making this request, you acknowledge that you have
-          read and agree to our complete
-          <a
-            href='https://abetowncar.com/terms'
-            style='color: #856404; font-weight: bold;'
-          >Terms and Conditions</a>.</p>
-      </div>
+        your online reservation request.</p>
 
       <div class='reference-id'>
-        Reference Number: #{{confirmationId}}
+        Trip Summary: #{{confirmationId}}
       </div>
 
       <div class='booking-details'>
-        <h3>Your Trip Request</h3>
         <div class='detail-row'>
-          <span class='label'>Pickup Location:</span>
+          <span class='label'>Pickup:</span>
           <span class='value'>{{pickupAddress}}</span>
         </div>
         <div class='detail-row'>
-          <span class='label'>Drop-off Location:</span>
+          <span class='label'>Drop-off:</span>
           <span class='value'>{{dropoffAddress}}</span>
         </div>
         <div class='detail-row'>
           <span class='label'>{{#if
               (eq serviceType 'SPECIAL_EVENT_SPLIT')
-            }}Drop-off Date & Time:{{else}}Pickup Date & Time:{{/if}}</span>
+            }}Drop-off Date & Time:{{else}}Date & Time:{{/if}}</span>
           <span class='value'>{{pickupDateTime}}</span>
         </div>
         {{#if (eq serviceType 'SPECIAL_EVENT_SPLIT')}}
@@ -194,77 +179,81 @@
             <span class='value'>{{returnDateTime}}</span>
           </div>
         {{/if}}
-        {{#if (eq serviceType 'SPECIAL_EVENT_SPLIT')}}
-          <div
-            class='important-notices'
-            style='background: #e3f2fd; border-left: 4px solid #2196f3; padding: 20px; border-radius: 8px; margin: 20px 0;'
-          >
-            <h3 style='color: #1565c0; margin-top: 0;'>📍 Stadium/Event Pick-up
-              Coordination</h3>
-            <p style='margin-bottom: 12px;'>
-              <strong>To avoid traffic gridlock and ensure a faster departure:</strong>
-            </p>
-            <ul style='padding-left: 20px;'>
-              <li>Your chauffeur will meet you at a designated point 2–3 blocks
-                from the venue gates.</li>
-              <li>You will receive a
-                <strong>text message 20 minutes before the event ends</strong>
-                with the exact meeting location.</li>
-              {{#if meetingPointAddress}}
-                <li><strong>Suggested Meeting Point:</strong>
-                  {{meetingPointAddress}}</li>
-              {{/if}}
-              <li>Look for your assigned vehicle and driver details in the text.</li>
-            </ul>
-            <p style='color: #1565c0; margin-top: 12px;'>
-              <em>This system saves you an average of 45+ minutes in exit
-                traffic!</em>
-            </p>
-          </div>
-        {{/if}}
-        {{#if (eq serviceType 'CRUISE_LEISURE')}}
-          <div
-            style='background: #fff3cd; border-left: 4px solid #ffc107; padding: 20px; border-radius: 8px; margin: 20px 0;'
-          >
-            <h3 style='color: #856404; margin-top: 0;'>IMPORTANT PICKUP
-              INSTRUCTIONS</h3>
-
-            {{#if isPierPickup}}
-              {{#if (eq pierLocation 'PIER_69')}}
-                <p style='font-weight: bold; color: #856404;'>
-                  PIER 69 (VICTORIA CLIPPER): YOUR DRIVER WILL MEET YOU AT THE
-                  DESIGNATED LOADING ZONE ON ALASKAN WAY.
-                </p>
-              {{else}}
-                <p style='font-weight: bold; color: #856404;'>
-                  PIER 66 & PIER 91 PICKUPS: DUE TO EXTREME TERMINAL CONGESTION,
-                  YOUR CHAUFFEUR WILL BE STAGED IN THE DESIGNATED GROUND
-                  TRANSPORTATION AREA. PLEASE DO NOT NOTIFY YOUR DRIVER UNTIL
-                  YOU HAVE RETRIEVED ALL LUGGAGE AND ARE STANDING AT THE CURB.
-                  ONCE NOTIFIED, YOUR DRIVER WILL PULL TO THE LOADING ZONE
-                  IMMEDIATELY.
-                </p>
-              {{/if}}
-              <p style='color: #856404; font-weight: bold; margin-top: 12px;'>
-                ALL PIER PICKUPS INCLUDE A $25 CONGESTION FEE TO ENSURE PRIORITY
-                STAGING AND DEDICATED DRIVER WAIT TIME.
-              </p>
-            {{else}}
-              <p style='color: #856404;'>
-                Your chauffeur will drop you off at the cruise terminal
-                entrance. Please have your boarding documents ready.
-              </p>
-            {{/if}}
-          </div>
-        {{/if}}
-        <div class='detail-row'>
-          <span class='label'>Service Type:</span>
-          <span class='value'>{{bookingType}}</span>
-        </div>
         <div class='detail-row'>
           <span class='label'>Estimated Quote:</span>
           <span class='value'>${{estimatedFare}}</span>
         </div>
+      </div>
+
+      {{#if (eq serviceType 'SPECIAL_EVENT_SPLIT')}}
+        <div
+          class='important-notices'
+          style='background: #e3f2fd; border-left: 4px solid #2196f3; padding: 20px; border-radius: 8px; margin: 20px 0;'
+        >
+          <h3 style='color: #1565c0; margin-top: 0;'>📍 Stadium/Event Pick-up
+            Coordination</h3>
+          <p style='margin-bottom: 12px;'>
+            <strong>To avoid traffic gridlock and ensure a faster departure:</strong>
+          </p>
+          <ul style='padding-left: 20px;'>
+            <li>Your chauffeur will meet you at a designated point 2–3 blocks
+              from the venue gates.</li>
+            <li>You will receive a
+              <strong>text message 20 minutes before the event ends</strong>
+              with the exact meeting location.</li>
+            {{#if meetingPointAddress}}
+              <li><strong>Suggested Meeting Point:</strong>
+                {{meetingPointAddress}}</li>
+            {{/if}}
+            <li>Look for your assigned vehicle and driver details in the text.</li>
+          </ul>
+          <p style='color: #1565c0; margin-top: 12px;'>
+            <em>This system saves you an average of 45+ minutes in exit
+              traffic!</em>
+          </p>
+        </div>
+      {{/if}}
+
+      {{#if (eq serviceType 'CRUISE_LEISURE')}}
+        <div
+          style='background: #fff3cd; border-left: 4px solid #ffc107; padding: 20px; border-radius: 8px; margin: 20px 0;'
+        >
+          <h3 style='color: #856404; margin-top: 0;'>IMPORTANT PICKUP
+            INSTRUCTIONS</h3>
+
+          {{#if isPierPickup}}
+            {{#if (eq pierLocation 'PIER_69')}}
+              <p style='font-weight: bold; color: #856404;'>
+                PIER 69 (VICTORIA CLIPPER): YOUR DRIVER WILL MEET YOU AT THE
+                DESIGNATED LOADING ZONE ON ALASKAN WAY.
+              </p>
+            {{else}}
+              <p style='font-weight: bold; color: #856404;'>
+                PIER 66 & PIER 91 PICKUPS: DUE TO EXTREME TERMINAL CONGESTION,
+                YOUR CHAUFFEUR WILL BE STAGED IN THE DESIGNATED GROUND
+                TRANSPORTATION AREA. PLEASE DO NOT NOTIFY YOUR DRIVER UNTIL
+                YOU HAVE RETRIEVED ALL LUGGAGE AND ARE STANDING AT THE CURB.
+                ONCE NOTIFIED, YOUR DRIVER WILL PULL TO THE LOADING ZONE
+                IMMEDIATELY.
+              </p>
+            {{/if}}
+            <p style='color: #856404; font-weight: bold; margin-top: 12px;'>
+              ALL PIER PICKUPS INCLUDE A $25 CONGESTION FEE TO ENSURE PRIORITY
+              STAGING AND DEDICATED DRIVER WAIT TIME.
+            </p>
+          {{else}}
+            <p style='color: #856404;'>
+              Your chauffeur will drop you off at the cruise terminal
+              entrance. Please have your boarding documents ready.
+            </p>
+          {{/if}}
+        </div>
+      {{/if}}
+
+      <div class='warning-box'>
+        <h3>⚠️ PLEASE NOTE: THIS IS NOT A CONFIRMATION</h3>
+        <p>Service is not guaranteed until it has been reviewed for
+          availability and officially accepted by the A.B.E team.</p>
       </div>
 
       <div class='next-steps'>
@@ -273,37 +262,34 @@
           <li><strong>Specialist Review:</strong>
             An executive specialist is currently verifying your trip details,
             route, and timing.</li>
-          <li><strong>Final Quote:</strong>
+          <li><strong>Confirmed Invoice:</strong>
             You will receive a second email containing your
             <strong>Confirmed Invoice</strong>. This will include the verified
-            base rate, our standard 20% service charge (gratuity), and the $2.00
+            base rate, our standard 20% service charge (gratuity), and the $3.00
             administrative fee.</li>
-          <li><strong>Confirmation:</strong>
+          <li><strong>Secure Booking:</strong>
             Once you receive the confirmed invoice, your vehicle is secured for
-            your journey—regardless of whether you choose to pay in advance or
-            at the time of service.</li>
+            your journey.</li>
         </ol>
       </div>
 
       <div class='important-notices'>
-        <h3>Important Notices:</h3>
+        <h3>Important Notices</h3>
         <ul>
-          <li><strong>The 5-Hour Rule:</strong>
-            If you have not received a confirmation via text or email within 5
+          <li><strong>Urgent Bookings (Within 12 Hours):</strong>
+            We accept online reservations up to 12 hours before your pickup
+            time. If you need a ride sooner than 12 hours from now, please
+            submit your booking and call us immediately at
+            <a href='tel:+12068614466'>(206) 861-4466</a>
+            to confirm if a vehicle is available for your request.</li>
+          <li><strong>The 12-Hour Response Rule:</strong>
+            If you have not received a confirmation via text or email within 12
             hours of this request, please contact our office immediately at
             <a href='tel:+12068614466'>(206) 861-4466</a>.</li>
-          <li><strong>Urgent Bookings:</strong>
-            For reservations required within the next 4 hours, you must call us
-            at
-            <a href='tel:+12068614466'>(206) 861-4466</a>
-            to ensure immediate vehicle availability.</li>
           <li><strong>Cancellation Policy:</strong>
             Changes or cancellations must be made via email by replying to this
             thread. We do not accept cancellations via phone calls, voicemails,
             or text messages.</li>
-          <li><strong>Round Trips:</strong>
-            For the best results and guaranteed availability, please book and
-            confirm your return journey as soon as possible.</li>
         </ul>
       </div>
 
@@ -312,14 +298,13 @@
 
       <div class='footer'>
         <p class='footer-brand'>Absolute | Best | Executives</p>
-        <p class='footer-tagline'>Consistent Quality You Can Depend On</p>
+        <p class='footer-tagline'>Formerly Abe Town Car Service — Trusted Professionalism Since 2009</p>
+        <p class='footer-tagline'>17 Years of Consistent Quality You Can Depend On</p>
         <div class='footer-contact'>
-          <p>Web: <a href='https://abetowncar.com'>Abetowncar.com</a></p>
+          <p>Web: <a href='https://abe1.com'>Abe1.com</a></p>
           <p>Main Office: <a href='tel:+12068614466'>(206) 861-4466</a></p>
           <p>Email:
-            <a href='mailto:info@abetowncar.com'>info@abetowncar.com</a></p>
-          <p style='margin-top: 15px; font-size: 12px; color: #999;'>17 years
-            Offering Consistent Quality You Can Depend On</p>
+            <a href='mailto:info@abe1.com'>info@abe1.com</a></p>
         </div>
       </div>
     </div>

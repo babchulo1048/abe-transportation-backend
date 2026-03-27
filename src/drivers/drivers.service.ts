@@ -72,6 +72,7 @@ export class DriversService {
             licensePlate: true,
           },
         },
+        stops: true,
       },
       orderBy: {
         createdAt: 'desc',
@@ -208,6 +209,7 @@ export class DriversService {
       activeBookings: activeBookings.map((booking) => ({
         id: booking.id,
         type: booking.type,
+        serviceType: booking.serviceType,
         confirmationId: booking.confirmationId,
         passengerName: booking.passengerName,
         passengerPhone: booking.passengerPhone,
@@ -218,6 +220,17 @@ export class DriversService {
         bookingStatus: booking.bookingStatus,
         customer: booking.user,
         vehicle: booking.vehicle,
+        // Dispatch consolidation fields
+        passengerCount: booking.passengerCount,
+        luggageCount: booking.luggageCount,
+        meetAndGreet: booking.meetAndGreet,
+        childSeatRearFacing: booking.childSeatRearFacing,
+        childSeatForwardFacing: booking.childSeatForwardFacing,
+        boosterSeat: booking.boosterSeat,
+        flightNumber: booking.flightNumber,
+        airlineCode: booking.airlineCode,
+        specialInstructions: booking.specialInstructions,
+        stops: booking.stops,
       })),
     };
   }

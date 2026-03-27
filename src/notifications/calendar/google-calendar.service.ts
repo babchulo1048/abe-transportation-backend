@@ -60,6 +60,23 @@ export class GoogleCalendarService implements OnModuleInit {
     driverName?: string;
     driverPhone?: string;
     vehicleInfo?: string;
+    // Dispatch consolidation fields
+    luggageCount?: number;
+    tripDirection?: string;
+    isRoundTrip?: boolean;
+    meetAndGreet?: boolean;
+    childSeatRearFacing?: number;
+    childSeatForwardFacing?: number;
+    boosterSeat?: number;
+    flightNumber?: string;
+    airlineCode?: string;
+    paymentMethod?: string;
+    stops?: { address: string; stopOrder: number }[];
+    estimatedTotal?: number;
+    baseFare?: number;
+    serviceCharge?: number;
+    bookingAdminFee?: number;
+    additionalStopFee?: number;
   }): Promise<string | null> {
     if (!this.isEnabled) {
       this.logger.warn('Google Calendar is disabled, skipping event creation');
@@ -161,6 +178,23 @@ export class GoogleCalendarService implements OnModuleInit {
       driverPhone?: string;
       vehicleInfo?: string;
       bookingStatus?: string;
+      // Dispatch consolidation fields
+      luggageCount?: number;
+      tripDirection?: string;
+      isRoundTrip?: boolean;
+      meetAndGreet?: boolean;
+      childSeatRearFacing?: number;
+      childSeatForwardFacing?: number;
+      boosterSeat?: number;
+      flightNumber?: string;
+      airlineCode?: string;
+      paymentMethod?: string;
+      stops?: { address: string; stopOrder: number }[];
+      estimatedTotal?: number;
+      baseFare?: number;
+      serviceCharge?: number;
+      bookingAdminFee?: number;
+      additionalStopFee?: number;
     },
   ): Promise<boolean> {
     if (!this.isEnabled || !eventId) {
@@ -268,6 +302,7 @@ export class GoogleCalendarService implements OnModuleInit {
 
   /**
    * Build event description with all booking details
+   * Format matches Abraham's dispatch consolidation requirements
    */
   private buildEventDescription(booking: {
     confirmationId: string;
@@ -276,6 +311,7 @@ export class GoogleCalendarService implements OnModuleInit {
     passengerEmail?: string;
     pickupAddress: string;
     dropoffAddress?: string;
+    pickupDateTime?: any;
     serviceType: string;
     vehicleType?: string;
     passengerCount?: number;
@@ -284,59 +320,138 @@ export class GoogleCalendarService implements OnModuleInit {
     driverPhone?: string;
     vehicleInfo?: string;
     bookingStatus?: string;
+    luggageCount?: number;
+    tripDirection?: string;
+    isRoundTrip?: boolean;
+    meetAndGreet?: boolean;
+    childSeatRearFacing?: number;
+    childSeatForwardFacing?: number;
+    boosterSeat?: number;
+    flightNumber?: string;
+    airlineCode?: string;
+    paymentMethod?: string;
+    stops?: { address: string; stopOrder: number }[];
+    estimatedTotal?: number;
+    baseFare?: number;
+    serviceCharge?: number;
+    bookingAdminFee?: number;
+    additionalStopFee?: number;
   }): string {
-    const lines = [
-      `📋 BOOKING: ${booking.confirmationId}`,
-      `━━━━━━━━━━━━━━━━━━━━━━`,
+    const rideType = booking.tripDirection
+      ? `${booking.serviceType.replace(/_/g, ' ')} (${booking.tripDirection.toUpperCase()})`
+      : booking.serviceType.replace(/_/g, ' ');
+
+    const lines: (string | null)[] = [
+      `- FULL NAME: ${booking.passengerName.toUpperCase()}`,
+      `- PHONE NUMBER: ${booking.passengerPhone}`,
+      booking.passengerEmail ? `- CUSTOMER EMAIL: ${booking.passengerEmail}` : null,
       ``,
-      `👤 PASSENGER`,
-      `   Name: ${booking.passengerName}`,
-      `   Phone: ${booking.passengerPhone}`,
-      booking.passengerEmail ? `   Email: ${booking.passengerEmail}` : null,
-      booking.passengerCount
-        ? `   Passengers: ${booking.passengerCount}`
+      booking.pickupDateTime ? `- PICKUP DATE: ${booking.pickupDateTime}` : null,
+      `- PICKUP ADDRESS: ${booking.pickupAddress.toUpperCase()}`,
+      booking.dropoffAddress ? `- DROPOFF ADDRESS: ${booking.dropoffAddress.toUpperCase()}` : null,
+      ``,
+      booking.passengerCount ? `- NUMBER OF PASSENGERS: ${booking.passengerCount}` : null,
+      booking.luggageCount !== undefined && booking.luggageCount !== null
+        ? `- NUMBER OF LUGGAGES: ${booking.luggageCount}`
         : null,
-      ``,
-      `📍 TRIP DETAILS`,
-      `   Pickup: ${booking.pickupAddress}`,
-      booking.dropoffAddress ? `   Dropoff: ${booking.dropoffAddress}` : null,
-      `   Service: ${booking.serviceType.replace(/_/g, ' ')}`,
-      booking.vehicleType ? `   Vehicle Type: ${booking.vehicleType}` : null,
+      `- RIDE TYPE: ${rideType.toUpperCase()}`,
+      booking.vehicleType ? `- CAR TYPE: ${booking.vehicleType.toUpperCase()}` : null,
+      `- ROUND TRIP: ${booking.isRoundTrip ? 'YES' : 'NO'}`,
+      `- MEET AND GREET: ${booking.meetAndGreet ? 'YES' : 'NO'}`,
     ];
 
-    if (booking.driverName) {
-      lines.push(
-        ``,
-        `🚘 DRIVER ASSIGNED`,
-        `   Driver: ${booking.driverName}`,
-        booking.driverPhone ? `   Driver Phone: ${booking.driverPhone}` : null,
-        booking.vehicleInfo ? `   Vehicle: ${booking.vehicleInfo}` : null,
-      );
+    // Car seats section
+    const hasCarSeats =
+      (booking.childSeatRearFacing && booking.childSeatRearFacing > 0) ||
+      (booking.childSeatForwardFacing && booking.childSeatForwardFacing > 0) ||
+      (booking.boosterSeat && booking.boosterSeat > 0);
+
+    lines.push(`- CARSEAT:`);
+    if (hasCarSeats) {
+      if (booking.childSeatRearFacing && booking.childSeatRearFacing > 0) {
+        lines.push(`  ✅ Rear-Facing (x${booking.childSeatRearFacing}) 🪑`);
+      }
+      if (booking.childSeatForwardFacing && booking.childSeatForwardFacing > 0) {
+        lines.push(`  ✅ Forward-Facing (x${booking.childSeatForwardFacing}) 🪑`);
+      }
+      if (booking.boosterSeat && booking.boosterSeat > 0) {
+        lines.push(`  ✅ Booster Seat (x${booking.boosterSeat}) 🪑`);
+      }
+      const totalSeats =
+        (booking.childSeatRearFacing || 0) +
+        (booking.childSeatForwardFacing || 0) +
+        (booking.boosterSeat || 0);
+      lines.push(`  🛡️ ${totalSeats} Car Seat${totalSeats > 1 ? 's' : ''} Total`);
+    } else {
+      lines.push(`  NONE`);
     }
 
+    // Additional stops
+    if (booking.stops && booking.stops.length > 0) {
+      lines.push(``);
+      lines.push(`- ADDITIONAL STOPS:`);
+      [...booking.stops]
+        .sort((a, b) => a.stopOrder - b.stopOrder)
+        .forEach((stop, i) => {
+          lines.push(`  ${i + 1}. ${stop.address.toUpperCase()}`);
+        });
+    }
+
+    // Flight info
+    if (booking.flightNumber) {
+      lines.push(``);
+      lines.push(`- FLIGHT NUMBER: ${booking.flightNumber}`);
+      if (booking.airlineCode) {
+        lines.push(`- AIRLINE: ${booking.airlineCode.toUpperCase()}`);
+      }
+    }
+
+    // Payment
+    if (booking.paymentMethod) {
+      lines.push(`- Payment Type: ${booking.paymentMethod.toUpperCase()}`);
+    }
+
+    // Customer message
     if (booking.specialInstructions) {
-      lines.push(
-        ``,
-        `📝 SPECIAL INSTRUCTIONS`,
-        `   ${booking.specialInstructions}`,
-      );
+      lines.push(``);
+      lines.push(`- MESSAGE: ${booking.specialInstructions.toUpperCase()}`);
     }
 
+    // Cost breakdown
+    if (booking.estimatedTotal) {
+      lines.push(``);
+      lines.push(`* Summary of Approximate Cost`);
+      if (booking.baseFare) lines.push(`  - Base Fare: $${Number(booking.baseFare).toFixed(2)}`);
+      if (booking.serviceCharge) lines.push(`  - Service charge (GRATUITY): $${Number(booking.serviceCharge).toFixed(2)}`);
+      if (booking.bookingAdminFee) lines.push(`  - Booking Fee: $${Number(booking.bookingAdminFee).toFixed(2)}`);
+      if (booking.additionalStopFee && Number(booking.additionalStopFee) > 0) {
+        lines.push(`  - Additional Stop Fee: $${Number(booking.additionalStopFee).toFixed(2)}`);
+      }
+      lines.push(`  - Total: $${Number(booking.estimatedTotal).toFixed(2)}`);
+    }
+
+    // Driver info (when assigned)
+    if (booking.driverName) {
+      lines.push(``);
+      lines.push(`🚘 DRIVER ASSIGNED`);
+      lines.push(`  Driver: ${booking.driverName}`);
+      if (booking.driverPhone) lines.push(`  Driver Phone: ${booking.driverPhone}`);
+      if (booking.vehicleInfo) lines.push(`  Vehicle: ${booking.vehicleInfo}`);
+    }
+
+    // Status
     if (booking.bookingStatus) {
-      lines.push(
-        ``,
-        `━━━━━━━━━━━━━━━━━━━━━━`,
-        `Status: ${booking.bookingStatus.replace(/_/g, ' ')}`,
-      );
+      lines.push(``);
+      lines.push(`Status: ${booking.bookingStatus.replace(/_/g, ' ')}`);
     }
 
-    lines.push(
-      ``,
-      `━━━━━━━━━━━━━━━━━━━━━━`,
-      `A.B.E. - Absolute Best Executives`,
-      `Office: (206) 861-4466`,
-    );
+    // Branding footer
+    lines.push(``);
+    lines.push(`━━━━━━━━━━━━━━━━━━━━━━`);
+    lines.push(`A.B.E. — Absolute | Best | Executives`);
+    lines.push(`Office: (206) 861-4466 | Email: info@abe1.com`);
+    lines.push(`Established 2009 | 17 Years of Consistent Quality You Can Depend On`);
 
-    return lines.filter(Boolean).join('\n');
+    return lines.filter((line) => line !== null).join('\n');
   }
 }
