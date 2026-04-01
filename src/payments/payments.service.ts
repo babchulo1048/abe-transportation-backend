@@ -341,16 +341,16 @@ export class PaymentsService {
     }
 
     // Notify admin about manual charge required
-    try {
-      await this.notificationsService.notifyAdminChargeAccount({
-        bookingId: updatedPayment.booking.confirmationId,
-        accountNumber: dto.accountNumber,
-        amount: updatedPayment.amount,
-        customerName: updatedPayment.booking.passengerName,
-      });
-    } catch (error) {
-      this.logger.error(`Failed to notify admin: ${error.message}`);
-    }
+    // try {
+    //   await this.notificationsService.notifyAdminChargeAccount({
+    //     bookingId: updatedPayment.booking.confirmationId,
+    //     accountNumber: dto.accountNumber,
+    //     amount: updatedPayment.amount,
+    //     customerName: updatedPayment.booking.passengerName,
+    //   });
+    // } catch (error) {
+    //   this.logger.error(`Failed to notify admin: ${error.message}`);
+    // }
 
     this.logger.log(`Charge account processed for payment ${payment.id}`);
 
