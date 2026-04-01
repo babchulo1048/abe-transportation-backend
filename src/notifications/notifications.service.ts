@@ -550,43 +550,43 @@ export class NotificationsService {
   /**
    * Notify admin about new "Charge My Account" payment pending
    */
-  async notifyAdminChargeAccount(details: {
-    bookingId: string;
-    accountNumber: string;
-    amount: number;
-    customerName: string;
-    customerEmail?: string;
-    notes?: string;
-  }): Promise<void> {
-    try {
-      // Get admin emails from environment or use default
-      const adminEmails = process.env.ADMIN_NOTIFICATION_EMAILS?.split(',') || [
-        'admin@abetowncar.com',
-      ];
+  // async notifyAdminChargeAccount(details: {
+  //   bookingId: string;
+  //   accountNumber: string;
+  //   amount: number;
+  //   customerName: string;
+  //   customerEmail?: string;
+  //   notes?: string;
+  // }): Promise<void> {
+  //   try {
+  //     // Get admin emails from environment or use default
+  //     const adminEmails = process.env.ADMIN_NOTIFICATION_EMAILS?.split(',') || [
+  //       'admin@abetowncar.com',
+  //     ];
 
-      // Send email to all admins
-      for (const adminEmail of adminEmails) {
-        await this.emailService.sendAdminChargeAccountNotification(
-          adminEmail.trim(),
-          {
-            bookingId: details.bookingId,
-            accountNumber: details.accountNumber,
-            amount: details.amount,
-            customerName: details.customerName,
-            customerEmail: details.customerEmail,
-            notes: details.notes,
-          },
-        );
-      }
+  //     // Send email to all admins
+  //     for (const adminEmail of adminEmails) {
+  //       await this.emailService.sendAdminChargeAccountNotification(
+  //         adminEmail.trim(),
+  //         {
+  //           bookingId: details.bookingId,
+  //           accountNumber: details.accountNumber,
+  //           amount: details.amount,
+  //           customerName: details.customerName,
+  //           customerEmail: details.customerEmail,
+  //           notes: details.notes,
+  //         },
+  //       );
+  //     }
 
-      this.logger.log(
-        `Admin notification sent for charge account booking ${details.bookingId}`,
-      );
-    } catch (error) {
-      this.logger.error('Failed to notify admin about charge account', error);
-      // Don't throw - admin notification failure shouldn't block customer flow
-    }
-  }
+  //     this.logger.log(
+  //       `Admin notification sent for charge account booking ${details.bookingId}`,
+  //     );
+  //   } catch (error) {
+  //     this.logger.error('Failed to notify admin about charge account', error);
+  //     // Don't throw - admin notification failure shouldn't block customer flow
+  //   }
+  // }
 
   /**
    * Send Event Split meeting point reminder (20 min before pickup)
@@ -641,69 +641,77 @@ export class NotificationsService {
       await this.smsService
         .sendCustomMessage(driverPhone, msg)
         .catch((err) =>
-          this.logger.error(`Failed to send landed SMS to driver: ${err.message}`),
+          this.logger.error(
+            `Failed to send landed SMS to driver: ${err.message}`,
+          ),
         );
-      this.logger.log(`Flight landed SMS sent to driver ${driverName} for ${booking.confirmationId}`);
+      this.logger.log(
+        `Flight landed SMS sent to driver ${driverName} for ${booking.confirmationId}`,
+      );
     } else {
-      this.logger.warn(`No driver assigned for ${booking.confirmationId} — skipping driver SMS`);
+      this.logger.warn(
+        `No driver assigned for ${booking.confirmationId} — skipping driver SMS`,
+      );
     }
 
     // Email → admin
-    await this.emailService
-      .sendFlightLandedAlert({
-        confirmationId: booking.confirmationId,
-        flightNumber: booking.flightNumber,
-        passengerName: booking.passengerName,
-        pickupAddress: booking.pickupAddress,
-        arrivalTime,
-        driverName,
-      })
-      .catch((err) =>
-        this.logger.error(`Failed to send admin flight landed email: ${err.message}`),
-      );
+    // await this.emailService
+    //   .sendFlightLandedAlert({
+    //     confirmationId: booking.confirmationId,
+    //     flightNumber: booking.flightNumber,
+    //     passengerName: booking.passengerName,
+    //     pickupAddress: booking.pickupAddress,
+    //     arrivalTime,
+    //     driverName,
+    //   })
+    //   .catch((err) =>
+    //     this.logger.error(
+    //       `Failed to send admin flight landed email: ${err.message}`,
+    //     ),
+    //   );
   }
 
   /**
    * Admin alert when Phase 1 background check can't verify flight (advance booking)
    */
-  async notifyManualFlightEntry(booking: any): Promise<void> {
-    const pickupDateTime = this.formatDateTime(booking.pickupDateTime);
-    await this.emailService
-      .sendManualFlightAlert({
-        confirmationId: booking.confirmationId,
-        flightNumber: booking.flightNumber || 'N/A',
-        passengerName: booking.passengerName || 'Valued Customer',
-        passengerPhone: booking.passengerPhone || 'N/A',
-        pickupDateTime,
-        pickupAddress: booking.pickupAddress || 'TBD',
-        isDayOf: false,
-      })
-      .catch((err) =>
-        this.logger.warn(`Manual flight email failed: ${err.message}`),
-      );
-  }
+  // async notifyManualFlightEntry(booking: any): Promise<void> {
+  //   const pickupDateTime = this.formatDateTime(booking.pickupDateTime);
+  //   await this.emailService
+  //     .sendManualFlightAlert({
+  //       confirmationId: booking.confirmationId,
+  //       flightNumber: booking.flightNumber || 'N/A',
+  //       passengerName: booking.passengerName || 'Valued Customer',
+  //       passengerPhone: booking.passengerPhone || 'N/A',
+  //       pickupDateTime,
+  //       pickupAddress: booking.pickupAddress || 'TBD',
+  //       isDayOf: false,
+  //     })
+  //     .catch((err) =>
+  //       this.logger.warn(`Manual flight email failed: ${err.message}`),
+  //     );
+  // }
 
   /**
    * Day-of alert when Phase 2 live check still can't find the flight
    * Notifies admin only via email
    */
-  async notifyManualFlightDayOf(booking: any): Promise<void> {
-    const pickupDateTime = this.formatDateTime(booking.pickupDateTime);
+  // async notifyManualFlightDayOf(booking: any): Promise<void> {
+  //   const pickupDateTime = this.formatDateTime(booking.pickupDateTime);
 
-    await this.emailService
-      .sendManualFlightAlert({
-        confirmationId: booking.confirmationId,
-        flightNumber: booking.flightNumber || 'N/A',
-        passengerName: booking.passengerName || 'Valued Customer',
-        passengerPhone: booking.passengerPhone || 'N/A',
-        pickupDateTime,
-        pickupAddress: booking.pickupAddress || 'TBD',
-        isDayOf: true,
-      })
-      .catch((err) =>
-        this.logger.warn(`Day-of manual flight email failed: ${err.message}`),
-      );
-  }
+  //   await this.emailService
+  //     .sendManualFlightAlert({
+  //       confirmationId: booking.confirmationId,
+  //       flightNumber: booking.flightNumber || 'N/A',
+  //       passengerName: booking.passengerName || 'Valued Customer',
+  //       passengerPhone: booking.passengerPhone || 'N/A',
+  //       pickupDateTime,
+  //       pickupAddress: booking.pickupAddress || 'TBD',
+  //       isDayOf: true,
+  //     })
+  //     .catch((err) =>
+  //       this.logger.warn(`Day-of manual flight email failed: ${err.message}`),
+  //     );
+  // }
 
   async sendEventSplitConfirmation(booking: any) {
     // Send email confirmation for Event Split booking

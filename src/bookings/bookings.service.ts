@@ -604,17 +604,10 @@ export class BookingsService {
       const status =
         await this.flightTrackingService.getLiveFlightStatus(flightNumber);
       if (!status) {
-        // Day-of: flight still not found — notify admin + remind customer
+        // Day-of: flight still not found — remind customer
         this.logger.warn(
           `Day-of flight not found: booking ${booking.id}, flight ${flightNumber}`,
         );
-        this.notificationsService
-          .notifyManualFlightDayOf(booking)
-          .catch((err) =>
-            this.logger.warn(
-              `Day-of manual alert failed for ${booking.id}: ${err.message}`,
-            ),
-          );
         return;
       }
 
@@ -662,13 +655,6 @@ export class BookingsService {
         this.logger.warn(
           `Manual flight entry: booking ${booking.id}, flight ${flightNumber} not found in schedule`,
         );
-        this.notificationsService
-          .notifyManualFlightEntry(booking)
-          .catch((err) =>
-            this.logger.warn(
-              `Manual flight alert failed for ${booking.id}: ${err.message}`,
-            ),
-          );
       }
     }
   }
