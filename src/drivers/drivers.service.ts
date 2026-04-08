@@ -10,6 +10,7 @@ import { UpdateDriverDto } from './dto/update-driver.dto';
 import { UpdateDriverStatusDto } from './dto/update-driver-status.dto';
 import { DriverStatus, UserRole } from '@prisma/client';
 import { RegisterDriverDto } from './dto/register-driver.dto';
+import { RegisterChauffeurDto } from './dto/register-chauffeur.dto';
 import * as bcrypt from 'bcrypt';
 
 @Injectable()
@@ -111,7 +112,8 @@ export class DriversService {
     // Get active bookings (ASSIGNED or IN_PROGRESS)
     const activeBookings = driverBookings.filter(
       (booking) =>
-        booking.bookingStatus === 'DRIVER_ASSIGNED' || booking.bookingStatus === 'IN_PROGRESS',
+        booking.bookingStatus === 'DRIVER_ASSIGNED' ||
+        booking.bookingStatus === 'IN_PROGRESS',
     );
 
     // Calculate today's stats
@@ -302,6 +304,116 @@ export class DriversService {
     return driver;
   }
 
+  async registerChauffeur(
+    dto: RegisterChauffeurDto,
+    files?: {
+      vehicleImage?: Express.Multer.File[];
+      insuranceCert?: Express.Multer.File[];
+      portPermit?: Express.Multer.File[];
+      forHirePermit?: Express.Multer.File[];
+    },
+  ) {
+    // Map category to capacity
+    const capacityMap = {
+      SEDAN: 3,
+      SUV: 6,
+      VAN_10: 10,
+      VAN_14: 14,
+    };
+
+    const nameParts = dto.fullName.trim().split(' ');
+    const firstName = nameParts[0];
+    const lastName = nameParts.slice(1).join(' ') || firstName;
+    const password = dto.password || 'Chauffeur@123!';
+
+    return this.prisma.$transaction(async (tx) => {
+      // 1. Check uniqueness
+      const existingUser = await tx.user.findUnique({
+        where: { email: dto.email },
+      });
+      if (existingUser) {
+        throw new BadRequestException('Email already registered');
+      }
+
+      const existingLicense = await tx.driverProfile.findUnique({
+        where: { licenseNumber: dto.licenseNumber },
+      });
+      if (existingLicense) {
+        throw new BadRequestException('License number already registered');
+      }
+
+      const existingPlate = await tx.vehicle.findUnique({
+        where: { licensePlate: dto.vehiclePlate },
+      });
+      if (existingPlate) {
+        throw new BadRequestException('License plate already registered');
+      }
+
+      // 2. Create Vehicle
+      const vehicle = await tx.vehicle.create({
+        data: {
+          make: dto.vehicleMake,
+          model: dto.vehicleModel,
+          year: dto.vehicleYear,
+          color: dto.vehicleColor,
+          licensePlate: dto.vehiclePlate,
+          capacity: capacityMap[dto.vehicleCategory] || 3,
+          category: dto.vehicleCategory,
+          status: 'ACTIVE',
+          imageFilename: files?.vehicleImage?.[0]?.filename || null,
+        },
+      });
+
+      // 3. Create User
+      const hashedPassword = await bcrypt.hash(password, 10);
+      const user = await tx.user.create({
+        data: {
+          email: dto.email,
+          name: dto.fullName,
+          firstName,
+          lastName,
+          phone: dto.mobile,
+          role: 'DRIVER',
+          emailVerified: false,
+          accounts: {
+            create: {
+              accountId: dto.email,
+              providerId: 'credential',
+              password: hashedPassword,
+            },
+          },
+        },
+      });
+
+      // 4. Create DriverProfile linked to vehicle
+      const driverProfile = await tx.driverProfile.create({
+        data: {
+          userId: user.id,
+          licenseNumber: dto.licenseNumber,
+          licenseExpiryDate: new Date(dto.licenseExpiryDate),
+          insuranceExpiryDate: new Date(dto.insuranceExpiryDate),
+          nickname: dto.nickname,
+          vehicleId: vehicle.id,
+          insuranceCertPath: files?.insuranceCert?.[0]?.filename || null,
+          portPermitPath: files?.portPermit?.[0]?.filename || null,
+          forHirePermitPath: files?.forHirePermit?.[0]?.filename || null,
+          status: 'OFFLINE',
+        },
+      });
+
+      return {
+        user: {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+        },
+        driverProfile,
+        vehicle,
+      };
+    });
+  }
+
   async findAll(page: number = 1, limit: number = 10, status?: DriverStatus) {
     const skip = (page - 1) * limit;
     const where = status ? { status } : {};
@@ -320,6 +432,7 @@ export class DriversService {
               role: true,
             },
           },
+          vehicle: true,
           bookings: {
             where: {
               bookingStatus: {
@@ -364,6 +477,7 @@ export class DriversService {
             name: true,
           },
         },
+        vehicle: true,
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -561,7 +675,6 @@ export class DriversService {
     return { message: 'Driver deleted successfully' };
   }
 
-
   async registerDriver(registerDriverDto: RegisterDriverDto) {
     const {
       email,
@@ -612,7 +725,8 @@ export class DriversService {
       // Split name into firstName and lastName
       const nameParts = name.trim().split(' ');
       const firstName = nameParts[0];
-      const lastName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : nameParts[0];
+      const lastName =
+        nameParts.length > 1 ? nameParts.slice(1).join(' ') : nameParts[0];
 
       // Create user with DRIVER role
       const user = await tx.user.create({

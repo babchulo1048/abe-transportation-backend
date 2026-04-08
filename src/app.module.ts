@@ -14,6 +14,7 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { ContactMessagesModule } from './contact-messages/contact-messages.module';
 import { HealthController } from './health/health.controller';
+import { ChauffeurApplicationsModule } from './chauffeur-applications/chauffeur-applications.module';
 
 @Module({
   imports: [
@@ -31,6 +32,7 @@ import { HealthController } from './health/health.controller';
     NotificationsModule,
     DashboardModule,
     ContactMessagesModule,
+    ChauffeurApplicationsModule,
   ],
   controllers: [AppController, HealthController],
   providers: [AppService],

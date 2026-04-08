@@ -567,7 +567,9 @@ export class BookingsService {
       (booking.serviceType === 'AIRPORT_TRANSFER' ||
         booking.serviceType === 'POINT_TO_POINT')
     ) {
-      this.logger.log(`Starting async flight tracking for booking ${booking.id}`);
+      this.logger.log(
+        `Starting async flight tracking for booking ${booking.id}`,
+      );
       this.validateAndTrackFlight(booking).catch((err) =>
         this.logger.warn(
           `Flight tracking failed for booking ${booking.id}: ${err.message}`,
@@ -754,8 +756,12 @@ export class BookingsService {
   }
 
   // TEST ONLY — simulate flight landed SMS for a given booking
-  async testLandedSms(bookingId: string): Promise<{ sent: boolean; to: string; message: string }> {
-    const booking = await this.prisma.booking.findUnique({ where: { id: bookingId } });
+  async testLandedSms(
+    bookingId: string,
+  ): Promise<{ sent: boolean; to: string; message: string }> {
+    const booking = await this.prisma.booking.findUnique({
+      where: { id: bookingId },
+    });
     if (!booking) throw new Error(`Booking ${bookingId} not found`);
 
     const fakeStatus: FlightStatus = {
@@ -1239,6 +1245,8 @@ export class BookingsService {
           driverId: assignDriverDto.driverId,
           vehicleId: vehicleId, // Set or update the vehicle
           bookingStatus: BookingStatus.DRIVER_ASSIGNED,
+          // SUV at Sedan Rate: keep SEDAN vehicleType so pricing stays at Sedan rate
+          ...(assignDriverDto.suvAtSedanRate && { vehicleType: 'SEDAN' }),
         },
         include: {
           user: { select: { name: true, email: true } },
@@ -1267,8 +1275,17 @@ export class BookingsService {
         user: { select: { name: true, email: true } },
         driver: {
           select: {
+            nickname: true,
             user: { select: { name: true, phone: true, email: true } },
             licenseNumber: true,
+            vehicle: {
+              select: {
+                make: true,
+                model: true,
+                color: true,
+                licensePlate: true,
+              },
+            },
           },
         },
         vehicle: {

@@ -9,6 +9,8 @@ import {
   Query,
   ParseIntPipe,
   UseGuards,
+  UseInterceptors,
+  UploadedFiles,
 } from '@nestjs/common';
 import { DriversService } from './drivers.service';
 import { CreateDriverDto } from './dto/create-driver.dto';
@@ -22,6 +24,8 @@ import { UserRole, DriverStatus } from '@prisma/client';
 import type { UserPayload } from '../common/types/user-payload.type';
 import { DriverStatsDto } from './dto/driver-stats.dto';
 import { RegisterDriverDto } from './dto/register-driver.dto';
+import { RegisterChauffeurDto } from './dto/register-chauffeur.dto';
+import { ChauffeurDocsInterceptor } from './interceptors/chauffeur-docs.interceptor';
 
 @Controller('drivers')
 @UseGuards(BetterAuthGuard, RolesGuard)
@@ -85,6 +89,22 @@ export class DriversController {
   @Roles(UserRole.ADMIN, UserRole.SUPERVISOR, UserRole.DRIVER)
   findOne(@Param('id') id: string) {
     return this.driversService.findOne(id);
+  }
+
+  @Post('chauffeur/register')
+  @Roles(UserRole.ADMIN, UserRole.SUPERVISOR)
+  @UseInterceptors(ChauffeurDocsInterceptor)
+  async registerChauffeur(
+    @Body() dto: RegisterChauffeurDto,
+    @UploadedFiles()
+    files: {
+      vehicleImage?: Express.Multer.File[];
+      insuranceCert?: Express.Multer.File[];
+      portPermit?: Express.Multer.File[];
+      forHirePermit?: Express.Multer.File[];
+    },
+  ) {
+    return this.driversService.registerChauffeur(dto, files);
   }
 
   @Patch(':id')
