@@ -46,6 +46,7 @@ export class ChauffeurApplicationsController {
       insuranceCert?: Express.Multer.File[];
       portPermit?: Express.Multer.File[];
       forHirePermit?: Express.Multer.File[];
+      limoCredentials?: Express.Multer.File[];
     },
   ) {
     return this.service.submitApplication(token, dto, files);

@@ -224,7 +224,14 @@ export class NotificationsService {
           `Calendar event created for booking ${booking.confirmationId}`,
         );
 
-        // Note: Calendar event ID storage should happen in the bookings service where the booking is created
+        // Auto-invite customer when booking is confirmed
+        if (booking.passengerEmail) {
+          await this.calendarService.addCustomerAsAttendee(
+            eventId,
+            booking.passengerEmail,
+            booking.passengerName || 'Valued Customer',
+          );
+        }
       }
     } catch (error) {
       this.logger.error('Failed to create calendar event:', error.message);

@@ -89,7 +89,8 @@ model DriverProfile {
   vehicleId             String?             @unique               // 🆕 Direct link to vehicle
   insuranceCertPath     String?                                   // 🆕 Uploaded doc path
   portPermitPath        String?                                   // 🆕 Uploaded doc path
-  forHirePermitPath     String?                                   // 🆕 Uploaded doc path
+  forHirePermitPath     String?     
+  limoCredentialsPath String?                               // 🆕 Uploaded doc path
   createdAt           DateTime     @default(now())
   updatedAt           DateTime     @updatedAt
   bookings            Booking[]
@@ -263,6 +264,7 @@ model ChauffeurApplication {
   insuranceCertPath     String?
   portPermitPath        String?
   forHirePermitPath     String?
+  limoCredentialsPath String?
   // Admin
   reviewedBy            String?
   reviewNotes           String?

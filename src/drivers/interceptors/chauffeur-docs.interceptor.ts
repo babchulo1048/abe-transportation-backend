@@ -9,6 +9,7 @@ export const ChauffeurDocsInterceptor = FileFieldsInterceptor(
     { name: 'insuranceCert', maxCount: 1 },
     { name: 'portPermit', maxCount: 1 },
     { name: 'forHirePermit', maxCount: 1 },
+    { name: 'limoCredentials', maxCount: 1 },
   ],
   {
     storage: diskStorage({
@@ -32,7 +33,10 @@ export const ChauffeurDocsInterceptor = FileFieldsInterceptor(
         if (allowed.test(extname(file.originalname))) {
           cb(null, true);
         } else {
-          cb(new Error('Only image files are allowed for vehicle photo'), false);
+          cb(
+            new Error('Only image files are allowed for vehicle photo'),
+            false,
+          );
         }
       } else {
         const allowed = /\.(pdf|jpg|jpeg|png|gif|webp)$/i;

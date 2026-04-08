@@ -46,6 +46,7 @@ export class ChauffeurApplicationsService {
       insuranceCert?: Express.Multer.File[];
       portPermit?: Express.Multer.File[];
       forHirePermit?: Express.Multer.File[];
+      limoCredentials?: Express.Multer.File[];
     },
   ) {
     // Check if token already used
@@ -78,6 +79,7 @@ export class ChauffeurApplicationsService {
         insuranceCertPath: files?.insuranceCert?.[0]?.filename || null,
         portPermitPath: files?.portPermit?.[0]?.filename || null,
         forHirePermitPath: files?.forHirePermit?.[0]?.filename || null,
+        limoCredentialsPath: files?.limoCredentials?.[0]?.filename || null,
       },
     });
   }
@@ -104,9 +106,35 @@ export class ChauffeurApplicationsService {
 
     // Create the chauffeur using the existing service
     // Pass stored vehicle image filename so the vehicle gets the image
-    const vehicleImageFiles = application.vehicleImagePath
-      ? { vehicleImage: [{ filename: application.vehicleImagePath } as Express.Multer.File] }
-      : undefined;
+    // const vehicleImageFiles = application.vehicleImagePath
+    //   ? {
+    //       vehicleImage: [
+    //         { filename: application.vehicleImagePath } as Express.Multer.File,
+    //       ],
+    //     }
+    //   : undefined;
+    const storedFiles: Record<string, Express.Multer.File[]> = {};
+
+    if (application.vehicleImagePath)
+      storedFiles.vehicleImage = [
+        { filename: application.vehicleImagePath } as Express.Multer.File,
+      ];
+    if (application.insuranceCertPath)
+      storedFiles.insuranceCert = [
+        { filename: application.insuranceCertPath } as Express.Multer.File,
+      ];
+    if (application.portPermitPath)
+      storedFiles.portPermit = [
+        { filename: application.portPermitPath } as Express.Multer.File,
+      ];
+    if (application.forHirePermitPath)
+      storedFiles.forHirePermit = [
+        { filename: application.forHirePermitPath } as Express.Multer.File,
+      ];
+    if (application.limoCredentialsPath)
+      storedFiles.limoCredentials = [
+        { filename: application.limoCredentialsPath } as Express.Multer.File,
+      ];
 
     const result = await this.driversService.registerChauffeur(
       {
@@ -124,7 +152,7 @@ export class ChauffeurApplicationsService {
         licenseExpiryDate: application.licenseExpiryDate.toISOString(),
         insuranceExpiryDate: application.insuranceExpiryDate.toISOString(),
       },
-      vehicleImageFiles,
+      storedFiles,
     );
 
     // Mark application as approved

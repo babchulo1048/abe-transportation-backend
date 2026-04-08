@@ -311,6 +311,7 @@ export class DriversService {
       insuranceCert?: Express.Multer.File[];
       portPermit?: Express.Multer.File[];
       forHirePermit?: Express.Multer.File[];
+      limoCredentials?: Express.Multer.File[];
     },
   ) {
     // Map category to capacity
@@ -397,6 +398,7 @@ export class DriversService {
           insuranceCertPath: files?.insuranceCert?.[0]?.filename || null,
           portPermitPath: files?.portPermit?.[0]?.filename || null,
           forHirePermitPath: files?.forHirePermit?.[0]?.filename || null,
+          limoCredentialsPath: files?.limoCredentials?.[0]?.filename || null,
           status: 'OFFLINE',
         },
       });
