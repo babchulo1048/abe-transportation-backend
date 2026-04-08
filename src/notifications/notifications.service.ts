@@ -241,15 +241,22 @@ export class NotificationsService {
     vehicle: any,
   ): Promise<void> {
     const pickupDateTime = this.formatDateTime(booking.pickupDateTime);
-    const vehicleInfo = `${booking.vehicle?.make} ${booking.vehicle?.model} (${booking.vehicle?.licensePlate})`;
+    const chauffeurNickname =
+      booking.driver?.nickname ||
+      booking.driver?.user?.name ||
+      'Your chauffeur';
+    const chauffeurVehicle = booking.driver?.vehicle || booking.vehicle;
+    const vehicleInfo = `${chauffeurVehicle?.make} ${chauffeurVehicle?.model}`;
+    const vehiclePlate = chauffeurVehicle?.licensePlate || '';
 
     // Send SMS to customer (independent - don't block email)
     this.smsService
       .sendDriverAssignedToCustomer(
         booking.passengerPhone,
         booking.confirmationId,
-        booking.driver?.user?.name || 'Your driver',
+        chauffeurNickname,
         vehicleInfo,
+        vehiclePlate,
         booking.driver?.user?.phone || '',
       )
       .catch((error) => {

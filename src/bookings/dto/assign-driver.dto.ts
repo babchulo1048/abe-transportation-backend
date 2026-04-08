@@ -1,4 +1,4 @@
-import { IsUUID, IsOptional } from 'class-validator';
+import { IsUUID, IsOptional, IsBoolean } from 'class-validator';
 
 export class AssignDriverDto {
   @IsUUID()
@@ -7,4 +7,8 @@ export class AssignDriverDto {
   @IsUUID()
   @IsOptional()
   vehicleId?: string; // Admin can assign specific vehicle when assigning driver
+
+  @IsBoolean()
+  @IsOptional()
+  suvAtSedanRate?: boolean; // Dispatch SUV chauffeur at Sedan pricing
 }

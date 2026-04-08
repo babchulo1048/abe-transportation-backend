@@ -8,9 +8,10 @@ export class SmsTemplates {
   ): string {
     // Avoid trigger words that get blocked by carriers: "booking", "confirmed", "STOP"
     // Use same pattern as working driver assignment message
-    const shortAddress = pickupAddress.length > 40
-      ? pickupAddress.substring(0, 37) + '...'
-      : pickupAddress;
+    const shortAddress =
+      pickupAddress.length > 40
+        ? pickupAddress.substring(0, 37) + '...'
+        : pickupAddress;
 
     // For Event Split, include both drop-off and pick-up times
     if (serviceType === 'SPECIAL_EVENT_SPLIT' && returnDateTime) {
@@ -22,12 +23,12 @@ export class SmsTemplates {
 
   static driverAssigned(
     confirmationId: string,
-    driverName: string,
+    chauffeurNickname: string,
     vehicleInfo: string,
-    driverPhone: string,
+    vehiclePlate: string,
+    chauffeurPhone: string,
   ): string {
-    // Avoid "Booking" trigger word
-    return `A.B.E. Trip ${confirmationId}: Driver ${driverName}, ${vehicleInfo}, Tel: ${driverPhone}`;
+    return `A.B.E. Trip ${confirmationId}: Chauffeur ${chauffeurNickname}, ${vehicleInfo}, Plate: ${vehiclePlate}, Tel: ${chauffeurPhone}`;
   }
 
   static driverAssignedToDriver(
@@ -38,9 +39,10 @@ export class SmsTemplates {
     customerPhone: string,
   ): string {
     // Keep message short to avoid carrier blocking
-    const shortAddress = pickupAddress.length > 35
-      ? pickupAddress.substring(0, 32) + '...'
-      : pickupAddress;
+    const shortAddress =
+      pickupAddress.length > 35
+        ? pickupAddress.substring(0, 32) + '...'
+        : pickupAddress;
     return `A.B.E. Trip ${confirmationId}. Pickup: ${shortAddress}, ${pickupDateTime}. Guest: ${customerName} ${customerPhone}`;
   }
 
@@ -50,9 +52,10 @@ export class SmsTemplates {
     pickupAddress: string,
   ): string {
     // Keep message short to avoid carrier blocking
-    const shortAddress = pickupAddress.length > 40
-      ? pickupAddress.substring(0, 37) + '...'
-      : pickupAddress;
+    const shortAddress =
+      pickupAddress.length > 40
+        ? pickupAddress.substring(0, 37) + '...'
+        : pickupAddress;
     return `A.B.E. Reminder: ${confirmationId} pickup at ${shortAddress} on ${pickupDateTime}.`;
   }
 

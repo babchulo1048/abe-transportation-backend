@@ -29,15 +29,17 @@ export class SmsService {
   async sendDriverAssignedToCustomer(
     phoneNumber: string,
     confirmationId: string,
-    driverName: string,
+    chauffeurNickname: string,
     vehicleInfo: string,
-    driverPhone: string,
+    vehiclePlate: string,
+    chauffeurPhone: string,
   ): Promise<any> {
     const message = SmsTemplates.driverAssigned(
       confirmationId,
-      driverName,
+      chauffeurNickname,
       vehicleInfo,
-      driverPhone,
+      vehiclePlate,
+      chauffeurPhone,
     );
     return this.twilioService.sendSMS(phoneNumber, message);
   }

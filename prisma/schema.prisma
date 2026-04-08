@@ -85,10 +85,16 @@ model DriverProfile {
   licenseExpiryDate   DateTime
   insuranceExpiryDate DateTime
   status              DriverStatus @default(OFFLINE)
+  nickname              String?                                   // 🆕 Chauffeur nickname for Twilio
+  vehicleId             String?             @unique               // 🆕 Direct link to vehicle
+  insuranceCertPath     String?                                   // 🆕 Uploaded doc path
+  portPermitPath        String?                                   // 🆕 Uploaded doc path
+  forHirePermitPath     String?                                   // 🆕 Uploaded doc path
   createdAt           DateTime     @default(now())
   updatedAt           DateTime     @updatedAt
   bookings            Booking[]
   user                User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vehicle             Vehicle?     @relation("ChauffeurVehicle", fields: [vehicleId], references: [id])
 
   @@index([userId])
   @@index([status])
@@ -218,16 +224,61 @@ model Vehicle {
   color         String
   licensePlate  String        @unique
   capacity      Int           @default(4)
+  category      VehicleType?
   status        VehicleStatus @default(ACTIVE)
   imageFilename String?
   description   String?
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
   bookings      Booking[]
+  chauffeur     DriverProfile? @relation("ChauffeurVehicle")
 
   @@index([status])
   @@index([licensePlate])
   @@map("vehicles")
+}
+
+model ChauffeurApplication {
+  id                    String                     @id @default(uuid())
+  token                 String                     @unique  // Secure access token
+  status                ChauffeurApplicationStatus @default(PENDING_REVIEW)
+  // Identity
+  fullName              String
+  nickname              String
+  mobile                String
+  email                 String
+  // Vehicle
+  vehicleYear           Int
+  vehicleMake           String
+  vehicleModel          String
+  vehicleColor          String
+  vehiclePlate          String
+  vehicleCategory       VehicleType
+  // License
+  licenseNumber         String
+  licenseExpiryDate     DateTime
+  insuranceExpiryDate   DateTime
+  // Documents
+  vehicleImagePath      String?
+  insuranceCertPath     String?
+  portPermitPath        String?
+  forHirePermitPath     String?
+  // Admin
+  reviewedBy            String?
+  reviewNotes           String?
+  reviewedAt            DateTime?
+  createdAt             DateTime                   @default(now())
+  updatedAt             DateTime                   @updatedAt
+
+  @@index([token])
+  @@index([status])
+  @@map("chauffeur_applications")
+}
+
+enum ChauffeurApplicationStatus {
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
 }
 
 model NotificationDevice {
