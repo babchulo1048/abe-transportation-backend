@@ -102,6 +102,7 @@ export class DriversController {
       insuranceCert?: Express.Multer.File[];
       portPermit?: Express.Multer.File[];
       forHirePermit?: Express.Multer.File[];
+      limoCredentials?: Express.Multer.File[];
     },
   ) {
     return this.driversService.registerChauffeur(dto, files);

@@ -126,7 +126,7 @@ export class GoogleCalendarService implements OnModuleInit {
           dateTime: endTime.toISOString(),
           timeZone: 'America/Los_Angeles',
         },
-        colorId: '7',
+        colorId: this.getColorIdForStatus('PENDING_REVIEW'),
         reminders: {
           useDefault: false,
           overrides: [
@@ -206,14 +206,18 @@ export class GoogleCalendarService implements OnModuleInit {
       const endTime = new Date(pickupTime.getTime() + 2 * 60 * 60 * 1000);
 
       // Determine color based on status
-      let colorId = '7'; // Default: Cyan
-      if (booking.bookingStatus === 'DRIVER_ASSIGNED') {
-        colorId = '10'; // Green
-      } else if (booking.bookingStatus === 'IN_PROGRESS') {
-        colorId = '5'; // Yellow
-      } else if (booking.bookingStatus === 'COMPLETED') {
-        colorId = '8'; // Gray
-      }
+      // let colorId = '7'; // Default: Cyan
+      // if (booking.bookingStatus === 'DRIVER_ASSIGNED') {
+      //   colorId = '10'; // Green
+      // } else if (booking.bookingStatus === 'IN_PROGRESS') {
+      //   colorId = '5'; // Yellow
+      // } else if (booking.bookingStatus === 'COMPLETED') {
+      //   colorId = '8'; // Gray
+      // }
+
+      const colorId = booking.bookingStatus
+        ? this.getColorIdForStatus(booking.bookingStatus)
+        : '7';
 
       const event: calendar_v3.Schema$Event = {
         summary: `🚗 ${booking.confirmationId} - ${booking.passengerName}`,
@@ -230,10 +234,29 @@ export class GoogleCalendarService implements OnModuleInit {
         colorId,
       };
 
-      await this.calendar.events.update({
+      // await this.calendar.events.update({
+      //   calendarId: this.calendarId,
+      //   eventId,
+      //   requestBody: event,
+      // });
+      // Use PATCH — only sends changed fields, more efficient than PUT (events.update)
+      await this.calendar.events.patch({
         calendarId: this.calendarId,
         eventId,
-        requestBody: event,
+        requestBody: {
+          summary: `🚗 ${booking.confirmationId} - ${booking.passengerName}`,
+          description: this.buildEventDescription(booking),
+          location: booking.pickupAddress,
+          colorId, // ← derived from booking status
+          start: {
+            dateTime: pickupTime.toISOString(),
+            timeZone: 'America/Los_Angeles', // ← hardcoded (see section 2)
+          },
+          end: {
+            dateTime: endTime.toISOString(),
+            timeZone: 'America/Los_Angeles', // ← hardcoded
+          },
+        },
       });
 
       this.logger.log(`Calendar event updated: ${eventId}`);
@@ -300,6 +323,34 @@ export class GoogleCalendarService implements OnModuleInit {
     }
   }
 
+  async addCustomerAsAttendee(
+    eventId: string,
+    passengerEmail: string,
+    passengerName: string,
+  ): Promise<boolean> {
+    if (!this.isEnabled || !eventId || !passengerEmail) return false;
+
+    try {
+      await this.calendar.events.patch({
+        calendarId: this.calendarId,
+        eventId,
+        sendUpdates: 'all', // fires the Google Calendar invite email
+        requestBody: {
+          attendees: [{ email: passengerEmail, displayName: passengerName }],
+        },
+      });
+      this.logger.log(
+        `Customer ${passengerEmail} added as attendee to event ${eventId}`,
+      );
+      return true;
+    } catch (error) {
+      this.logger.error(
+        `Failed to add attendee to event ${eventId}: ${error.message}`,
+      );
+      return false;
+    }
+  }
+
   /**
    * Build event description with all booking details
    * Format matches Abraham's dispatch consolidation requirements
@@ -344,18 +395,28 @@ export class GoogleCalendarService implements OnModuleInit {
     const lines: (string | null)[] = [
       `- FULL NAME: ${booking.passengerName.toUpperCase()}`,
       `- PHONE NUMBER: ${booking.passengerPhone}`,
-      booking.passengerEmail ? `- CUSTOMER EMAIL: ${booking.passengerEmail}` : null,
+      booking.passengerEmail
+        ? `- CUSTOMER EMAIL: ${booking.passengerEmail}`
+        : null,
       ``,
-      booking.pickupDateTime ? `- PICKUP DATE: ${booking.pickupDateTime}` : null,
+      booking.pickupDateTime
+        ? `- PICKUP DATE: ${booking.pickupDateTime}`
+        : null,
       `- PICKUP ADDRESS: ${booking.pickupAddress.toUpperCase()}`,
-      booking.dropoffAddress ? `- DROPOFF ADDRESS: ${booking.dropoffAddress.toUpperCase()}` : null,
+      booking.dropoffAddress
+        ? `- DROPOFF ADDRESS: ${booking.dropoffAddress.toUpperCase()}`
+        : null,
       ``,
-      booking.passengerCount ? `- NUMBER OF PASSENGERS: ${booking.passengerCount}` : null,
+      booking.passengerCount
+        ? `- NUMBER OF PASSENGERS: ${booking.passengerCount}`
+        : null,
       booking.luggageCount !== undefined && booking.luggageCount !== null
         ? `- NUMBER OF LUGGAGES: ${booking.luggageCount}`
         : null,
       `- RIDE TYPE: ${rideType.toUpperCase()}`,
-      booking.vehicleType ? `- CAR TYPE: ${booking.vehicleType.toUpperCase()}` : null,
+      booking.vehicleType
+        ? `- CAR TYPE: ${booking.vehicleType.toUpperCase()}`
+        : null,
       `- ROUND TRIP: ${booking.isRoundTrip ? 'YES' : 'NO'}`,
       `- MEET AND GREET: ${booking.meetAndGreet ? 'YES' : 'NO'}`,
     ];
@@ -371,8 +432,13 @@ export class GoogleCalendarService implements OnModuleInit {
       if (booking.childSeatRearFacing && booking.childSeatRearFacing > 0) {
         lines.push(`  ✅ Rear-Facing (x${booking.childSeatRearFacing}) 🪑`);
       }
-      if (booking.childSeatForwardFacing && booking.childSeatForwardFacing > 0) {
-        lines.push(`  ✅ Forward-Facing (x${booking.childSeatForwardFacing}) 🪑`);
+      if (
+        booking.childSeatForwardFacing &&
+        booking.childSeatForwardFacing > 0
+      ) {
+        lines.push(
+          `  ✅ Forward-Facing (x${booking.childSeatForwardFacing}) 🪑`,
+        );
       }
       if (booking.boosterSeat && booking.boosterSeat > 0) {
         lines.push(`  ✅ Booster Seat (x${booking.boosterSeat}) 🪑`);
@@ -381,7 +447,9 @@ export class GoogleCalendarService implements OnModuleInit {
         (booking.childSeatRearFacing || 0) +
         (booking.childSeatForwardFacing || 0) +
         (booking.boosterSeat || 0);
-      lines.push(`  🛡️ ${totalSeats} Car Seat${totalSeats > 1 ? 's' : ''} Total`);
+      lines.push(
+        `  🛡️ ${totalSeats} Car Seat${totalSeats > 1 ? 's' : ''} Total`,
+      );
     } else {
       lines.push(`  NONE`);
     }
@@ -421,11 +489,20 @@ export class GoogleCalendarService implements OnModuleInit {
     if (booking.estimatedTotal) {
       lines.push(``);
       lines.push(`* Summary of Approximate Cost`);
-      if (booking.baseFare) lines.push(`  - Base Fare: $${Number(booking.baseFare).toFixed(2)}`);
-      if (booking.serviceCharge) lines.push(`  - Service charge (GRATUITY): $${Number(booking.serviceCharge).toFixed(2)}`);
-      if (booking.bookingAdminFee) lines.push(`  - Booking Fee: $${Number(booking.bookingAdminFee).toFixed(2)}`);
+      if (booking.baseFare)
+        lines.push(`  - Base Fare: $${Number(booking.baseFare).toFixed(2)}`);
+      if (booking.serviceCharge)
+        lines.push(
+          `  - Service charge (GRATUITY): $${Number(booking.serviceCharge).toFixed(2)}`,
+        );
+      if (booking.bookingAdminFee)
+        lines.push(
+          `  - Booking Fee: $${Number(booking.bookingAdminFee).toFixed(2)}`,
+        );
       if (booking.additionalStopFee && Number(booking.additionalStopFee) > 0) {
-        lines.push(`  - Additional Stop Fee: $${Number(booking.additionalStopFee).toFixed(2)}`);
+        lines.push(
+          `  - Additional Stop Fee: $${Number(booking.additionalStopFee).toFixed(2)}`,
+        );
       }
       lines.push(`  - Total: $${Number(booking.estimatedTotal).toFixed(2)}`);
     }
@@ -435,7 +512,8 @@ export class GoogleCalendarService implements OnModuleInit {
       lines.push(``);
       lines.push(`🚘 DRIVER ASSIGNED`);
       lines.push(`  Driver: ${booking.driverName}`);
-      if (booking.driverPhone) lines.push(`  Driver Phone: ${booking.driverPhone}`);
+      if (booking.driverPhone)
+        lines.push(`  Driver Phone: ${booking.driverPhone}`);
       if (booking.vehicleInfo) lines.push(`  Vehicle: ${booking.vehicleInfo}`);
     }
 
@@ -450,8 +528,27 @@ export class GoogleCalendarService implements OnModuleInit {
     lines.push(`━━━━━━━━━━━━━━━━━━━━━━`);
     lines.push(`A.B.E. — Absolute | Best | Executives`);
     lines.push(`Office: (206) 861-4466 | Email: info@abe1.com`);
-    lines.push(`Established 2009 | 17 Years of Consistent Quality You Can Depend On`);
+    lines.push(
+      `Established 2009 | 17 Years of Consistent Quality You Can Depend On`,
+    );
 
     return lines.filter((line) => line !== null).join('\n');
+  }
+
+  private getColorIdForStatus(bookingStatus: string): string {
+    const colorMap: Record<string, string> = {
+      PENDING_REVIEW: '5', // Banana
+      QUOTE_SENT: '6', // Tangerine
+      QUOTE_APPROVED: '7', // Peacock
+      CONFIRMED: '7', // Peacock
+      DRIVER_ASSIGNED: '9', // Blueberry
+      IN_PROGRESS: '10', // Basil
+      COMPLETED: '2', // Sage
+      CANCELLED: '11', // Tomato
+      REJECTED: '11', // Tomato
+      PENDING_ADMIN_APPROVAL: '6', // Tangerine (awaiting review)
+      PAYMENT_RECEIVED: '7', // Peacock
+    };
+    return colorMap[bookingStatus] ?? '7'; // default: Peacock
   }
 }
