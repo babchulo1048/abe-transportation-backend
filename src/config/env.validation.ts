@@ -28,4 +28,5 @@ export const envValidationSchema = Joi.object({
   GOOGLE_MAPS_API_KEY: Joi.string().required().messages({
     'any.required': 'Google Maps API key is required for distance calculations',
   }),
+  ADMIN_PHONE_NUMBER: Joi.string().optional().default(''),
 });

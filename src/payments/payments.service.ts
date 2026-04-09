@@ -162,6 +162,13 @@ export class PaymentsService {
         this.logger.error('Failed to send receipt', error);
       }
 
+      // After updatedPayment is saved, BEFORE return:
+      this.fireAdminPaymentNotification(
+        updatedPayment.booking,
+        payment.amount,
+        'CHARGE_ACCOUNT',
+      );
+
       return updatedPayment;
     } catch (error) {
       this.logger.error('Failed to mark payment as paid', error);
@@ -277,6 +284,11 @@ export class PaymentsService {
       );
       // Don't fail the payment if notification fails
     }
+    this.fireAdminPaymentNotification(
+      updatedPayment.booking,
+      updatedPayment.amount,
+      'PAYPAL',
+    );
 
     this.logger.log(`PayPal payment captured for payment ${payment.id}`);
 
@@ -473,6 +485,12 @@ export class PaymentsService {
       },
     });
 
+    this.fireAdminPaymentNotification(
+      updatedPayment.booking,
+      payment.amount,
+      'CARD',
+    );
+
     return {
       ...updatedPayment,
       receiptUrl: squarePayment.receiptUrl,
@@ -592,6 +610,21 @@ export class PaymentsService {
         status = PaymentStatus.UNPAID;
     }
 
+    // In updatePaymentStatus() — inside the PAID case:
+    if (status === PaymentStatus.PAID) {
+      const fullPayment = await this.prisma.payment.findUnique({
+        where: { id: payment.id },
+        include: { booking: true },
+      });
+      if (fullPayment) {
+        this.fireAdminPaymentNotification(
+          fullPayment.booking,
+          fullPayment.amount,
+          'SQUARE_WEBHOOK',
+        );
+      }
+    }
+
     await this.prisma.payment.update({
       where: { id: payment.id },
       data: {
@@ -603,6 +636,29 @@ export class PaymentsService {
     this.logger.log(
       `Updated payment ${payment.id} status to ${status} for Square payment ${squarePaymentId}`,
     );
+  }
+
+  private fireAdminPaymentNotification(
+    booking: any,
+    amount: number,
+    paymentMethod: string,
+  ): void {
+    this.notificationsService
+      .notifyAdminPaymentReceived({
+        confirmationId: booking.confirmationId,
+        passengerName: booking.passengerName ?? 'Unknown',
+        passengerPhone: booking.passengerPhone ?? '',
+        passengerEmail: booking.passengerEmail ?? null,
+        amount,
+        paymentMethod,
+        pickupAddress: booking.pickupAddress ?? '',
+        dropoffAddress: booking.dropoffAddress ?? null,
+        pickupDateTime: booking.pickupDateTime,
+        bookingId: booking.id,
+      })
+      .catch((err) =>
+        this.logger.error(`Admin payment notification failed: ${err.message}`),
+      );
   }
 
   async findByBooking(bookingId: string) {
