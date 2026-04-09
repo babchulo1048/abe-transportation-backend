@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { SmsService } from './sms/sms.service';
 import { EmailService } from './email/email.service';
 import { GoogleCalendarService } from './calendar/google-calendar.service';
+import { ConfigService } from '@nestjs/config';
 
 @Injectable()
 export class NotificationsService {
@@ -51,6 +52,7 @@ export class NotificationsService {
     private smsService: SmsService,
     private emailService: EmailService,
     private readonly calendarService: GoogleCalendarService,
+    private readonly configService: ConfigService,
   ) {}
 
   /**
@@ -751,5 +753,155 @@ export class NotificationsService {
         `Failed to send Event Split confirmation: ${error.message}`,
       );
     }
+  }
+
+  /**
+   * Notify admin via SMS + email when a payment is successfully completed.
+   * Both channels are independent — a failure in one does not affect the other.
+   */
+  async notifyAdminPaymentReceived(details: {
+    confirmationId: string;
+    passengerName: string;
+    passengerPhone: string;
+    passengerEmail: string | null;
+    amount: number;
+    paymentMethod: string; // 'CARD' | 'PAYPAL' | 'CHARGE_ACCOUNT'
+    pickupAddress: string;
+    dropoffAddress: string | null;
+    pickupDateTime: Date | string;
+    bookingId: string;
+  }): Promise<void> {
+    const adminPhone = this.configService.get<string>('ADMIN_PHONE_NUMBER', '');
+    const adminEmails = this.configService.get<string>(
+      'ADMIN_NOTIFICATION_EMAILS',
+      '',
+    );
+
+    const pickupFormatted = this.formatDateTime(details.pickupDateTime);
+    const amountFormatted = `$${details.amount.toFixed(2)}`;
+    const method = details.paymentMethod.replace('_', ' '); // e.g. "CHARGE ACCOUNT"
+
+    // ─── SMS (independent) ────────────────────────────────────────────────────
+    if (adminPhone) {
+      const smsBody =
+        `💳 PAYMENT RECEIVED — ${details.confirmationId}\n` +
+        `Amount: ${amountFormatted} via ${method}\n` +
+        `Passenger: ${details.passengerName} | ${details.passengerPhone}\n` +
+        `Pickup: ${details.pickupAddress}\n` +
+        `Date: ${pickupFormatted}`;
+
+      this.smsService
+        .sendCustomMessage(adminPhone, smsBody)
+        .then(() =>
+          this.logger.log(
+            `Admin payment SMS sent for ${details.confirmationId}`,
+          ),
+        )
+        .catch((err) =>
+          this.logger.error(
+            `Admin payment SMS FAILED for ${details.confirmationId}: ${err.message}`,
+          ),
+        );
+    } else {
+      this.logger.warn(
+        'ADMIN_PHONE_NUMBER not set — skipping admin payment SMS',
+      );
+    }
+
+    // ─── Email (independent) ─────────────────────────────────────────────────
+    if (adminEmails) {
+      const recipients = adminEmails
+        .split(',')
+        .map((e) => e.trim())
+        .filter(Boolean);
+
+      const subject = `💳 Payment Received — ${details.confirmationId} (${amountFormatted})`;
+      const html = this.buildAdminPaymentEmailHtml(
+        details,
+        pickupFormatted,
+        amountFormatted,
+        method,
+      );
+
+      for (const recipient of recipients) {
+        this.emailService
+          .sendCustomEmail(recipient, subject, html)
+          .then(() =>
+            this.logger.log(
+              `Admin payment email sent to ${recipient} for ${details.confirmationId}`,
+            ),
+          )
+          .catch((err) =>
+            this.logger.error(
+              `Admin payment email FAILED to ${recipient} for ${details.confirmationId}: ${err.message}`,
+            ),
+          );
+      }
+    } else {
+      this.logger.warn(
+        'ADMIN_NOTIFICATION_EMAILS not set — skipping admin payment email',
+      );
+    }
+  }
+
+  // ─── Private HTML builder ─────────────────────────────────────────────────
+  private buildAdminPaymentEmailHtml(
+    details: {
+      confirmationId: string;
+      passengerName: string;
+      passengerPhone: string;
+      passengerEmail: string | null;
+      amount: number;
+      paymentMethod: string;
+      pickupAddress: string;
+      dropoffAddress: string | null;
+      bookingId: string;
+    },
+    pickupFormatted: string,
+    amountFormatted: string,
+    method: string,
+  ): string {
+    return `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <title>Payment Received</title>
+    </head>
+    <body style="font-family:'Segoe UI',Arial,sans-serif;line-height:1.6;color:#0c0c0c;max-width:600px;margin:0 auto;padding:20px;">
+
+      <div style="background:linear-gradient(135deg,#03045E 0%,#00B4D8 100%);padding:28px;text-align:center;border-radius:10px 10px 0 0;">
+        <h1 style="color:#90E0EF;margin:0;font-size:24px;">💳 Payment Received</h1>
+      </div>
+
+      <div style="background:#f9f9f9;padding:28px;border-radius:0 0 10px 10px;">
+
+        <div style="background:#d4edda;border-left:4px solid #28a745;padding:16px;border-radius:6px;margin-bottom:20px;">
+          <strong style="color:#155724;font-size:18px;">${amountFormatted} — ${method}</strong>
+        </div>
+
+        <table style="width:100%;border-collapse:collapse;background:white;border-radius:8px;overflow:hidden;">
+          <tr style="background:#03045E;color:white;">
+            <th style="padding:10px 14px;text-align:left;font-size:13px;">Field</th>
+            <th style="padding:10px 14px;text-align:left;font-size:13px;">Detail</th>
+          </tr>
+          <tr><td style="padding:10px 14px;border-bottom:1px solid #eee;font-weight:600;color:#555;">Confirmation</td><td style="padding:10px 14px;border-bottom:1px solid #eee;">${details.confirmationId}</td></tr>
+          <tr style="background:#f9f9f9;"><td style="padding:10px 14px;border-bottom:1px solid #eee;font-weight:600;color:#555;">Amount</td><td style="padding:10px 14px;border-bottom:1px solid #eee;"><strong>${amountFormatted}</strong></td></tr>
+          <tr><td style="padding:10px 14px;border-bottom:1px solid #eee;font-weight:600;color:#555;">Payment Method</td><td style="padding:10px 14px;border-bottom:1px solid #eee;">${method}</td></tr>
+          <tr style="background:#f9f9f9;"><td style="padding:10px 14px;border-bottom:1px solid #eee;font-weight:600;color:#555;">Passenger</td><td style="padding:10px 14px;border-bottom:1px solid #eee;">${details.passengerName}</td></tr>
+          <tr><td style="padding:10px 14px;border-bottom:1px solid #eee;font-weight:600;color:#555;">Phone</td><td style="padding:10px 14px;border-bottom:1px solid #eee;">${details.passengerPhone}</td></tr>
+          <tr style="background:#f9f9f9;"><td style="padding:10px 14px;border-bottom:1px solid #eee;font-weight:600;color:#555;">Email</td><td style="padding:10px 14px;border-bottom:1px solid #eee;">${details.passengerEmail ?? 'N/A'}</td></tr>
+          <tr><td style="padding:10px 14px;border-bottom:1px solid #eee;font-weight:600;color:#555;">Pickup</td><td style="padding:10px 14px;border-bottom:1px solid #eee;">${details.pickupAddress}</td></tr>
+          <tr style="background:#f9f9f9;"><td style="padding:10px 14px;border-bottom:1px solid #eee;font-weight:600;color:#555;">Drop-off</td><td style="padding:10px 14px;border-bottom:1px solid #eee;">${details.dropoffAddress ?? 'N/A'}</td></tr>
+          <tr><td style="padding:10px 14px;font-weight:600;color:#555;">Pickup Date</td><td style="padding:10px 14px;">${pickupFormatted}</td></tr>
+        </table>
+
+        <p style="margin-top:24px;font-size:12px;color:#888;text-align:center;">
+          A.B.E — Absolute | Best | Executives &nbsp;|&nbsp; Automated payment alert
+        </p>
+      </div>
+    </body>
+    </html>
+  `;
   }
 }
