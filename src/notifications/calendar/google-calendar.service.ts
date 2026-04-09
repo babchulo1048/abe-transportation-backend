@@ -42,6 +42,14 @@ export class GoogleCalendarService implements OnModuleInit {
   }
 
   /**
+   * Helper to format dates for Google API without the 'Z' suffix,
+   * allowing the timeZone property to correctly take precedence.
+   */
+  private formatToLocalISO(date: Date): string {
+    return date.toISOString().replace(/Z$/, '');
+  }
+
+  /**
    * Create a calendar event for a booking
    */
   async createBookingEvent(booking: {
@@ -98,7 +106,9 @@ export class GoogleCalendarService implements OnModuleInit {
         const cleanedDateStr = booking.pickupDateTime
           .replace(/^[A-Za-z]+, /, '') // Removes "Sunday, "
           .replace(' at ', ' '); // Changes " at " to a space
-        pickupTime = new Date(cleanedDateStr);
+        
+        // Force Pacific Time offset to ensure string is interpreted correctly
+        pickupTime = new Date(`${cleanedDateStr} GMT-0700`);
       } else {
         pickupTime = new Date(booking.pickupDateTime);
       }
@@ -119,11 +129,11 @@ export class GoogleCalendarService implements OnModuleInit {
         description: this.buildEventDescription(booking),
         location: booking.pickupAddress,
         start: {
-          dateTime: pickupTime.toISOString(),
+          dateTime: this.formatToLocalISO(pickupTime),
           timeZone: 'America/Los_Angeles',
         },
         end: {
-          dateTime: endTime.toISOString(),
+          dateTime: this.formatToLocalISO(endTime),
           timeZone: 'America/Los_Angeles',
         },
         colorId: this.getColorIdForStatus('PENDING_REVIEW'),
@@ -205,40 +215,10 @@ export class GoogleCalendarService implements OnModuleInit {
       const pickupTime = new Date(booking.pickupDateTime);
       const endTime = new Date(pickupTime.getTime() + 2 * 60 * 60 * 1000);
 
-      // Determine color based on status
-      // let colorId = '7'; // Default: Cyan
-      // if (booking.bookingStatus === 'DRIVER_ASSIGNED') {
-      //   colorId = '10'; // Green
-      // } else if (booking.bookingStatus === 'IN_PROGRESS') {
-      //   colorId = '5'; // Yellow
-      // } else if (booking.bookingStatus === 'COMPLETED') {
-      //   colorId = '8'; // Gray
-      // }
-
       const colorId = booking.bookingStatus
         ? this.getColorIdForStatus(booking.bookingStatus)
         : '7';
 
-      const event: calendar_v3.Schema$Event = {
-        summary: `🚗 ${booking.confirmationId} - ${booking.passengerName}`,
-        description: this.buildEventDescription(booking),
-        location: booking.pickupAddress,
-        start: {
-          dateTime: pickupTime.toISOString(),
-          timeZone: 'America/Los_Angeles',
-        },
-        end: {
-          dateTime: endTime.toISOString(),
-          timeZone: 'America/Los_Angeles',
-        },
-        colorId,
-      };
-
-      // await this.calendar.events.update({
-      //   calendarId: this.calendarId,
-      //   eventId,
-      //   requestBody: event,
-      // });
       // Use PATCH — only sends changed fields, more efficient than PUT (events.update)
       await this.calendar.events.patch({
         calendarId: this.calendarId,
@@ -247,14 +227,14 @@ export class GoogleCalendarService implements OnModuleInit {
           summary: `🚗 ${booking.confirmationId} - ${booking.passengerName}`,
           description: this.buildEventDescription(booking),
           location: booking.pickupAddress,
-          colorId, // ← derived from booking status
+          colorId,
           start: {
-            dateTime: pickupTime.toISOString(),
-            timeZone: 'America/Los_Angeles', // ← hardcoded (see section 2)
+            dateTime: this.formatToLocalISO(pickupTime),
+            timeZone: 'America/Los_Angeles',
           },
           end: {
-            dateTime: endTime.toISOString(),
-            timeZone: 'America/Los_Angeles', // ← hardcoded
+            dateTime: this.formatToLocalISO(endTime),
+            timeZone: 'America/Los_Angeles',
           },
         },
       });
