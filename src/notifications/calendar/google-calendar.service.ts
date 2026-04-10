@@ -60,7 +60,7 @@ export class GoogleCalendarService implements OnModuleInit {
     passengerEmail?: string;
     pickupAddress: string;
     dropoffAddress?: string;
-    pickupDateTime: any;
+    pickupDateTime: string;
     serviceType: string;
     vehicleType?: string;
     passengerCount?: number;
@@ -342,7 +342,7 @@ export class GoogleCalendarService implements OnModuleInit {
     passengerEmail?: string;
     pickupAddress: string;
     dropoffAddress?: string;
-    pickupDateTime?: any;
+    pickupDateTime?: string;
     serviceType: string;
     vehicleType?: string;
     passengerCount?: number;
