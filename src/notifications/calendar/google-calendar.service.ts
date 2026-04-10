@@ -42,11 +42,79 @@ export class GoogleCalendarService implements OnModuleInit {
   }
 
   /**
-   * Helper to format dates for Google API without the 'Z' suffix,
-   * allowing the timeZone property to correctly take precedence.
+   * Helper to format dates for Google API with proper timezone handling
+   * This ensures the date is sent in the correct Pacific Time without UTC conversion
    */
-  private formatToLocalISO(date: Date): string {
-    return date.toISOString().replace(/Z$/, '');
+  private formatToPacificTimeISO(date: Date): string {
+    // Get the timezone offset for Pacific Time (America/Los_Angeles)
+    // This accounts for both PST (UTC-8) and PDT (UTC-7)
+    const pacificTime = new Date(date.toLocaleString('en-US', { timeZone: 'America/Los_Angeles' }));
+    
+    // Extract components in Pacific Time
+    const year = pacificTime.getFullYear();
+    const month = String(pacificTime.getMonth() + 1).padStart(2, '0');
+    const day = String(pacificTime.getDate()).padStart(2, '0');
+    const hours = String(pacificTime.getHours()).padStart(2, '0');
+    const minutes = String(pacificTime.getMinutes()).padStart(2, '0');
+    const seconds = String(pacificTime.getSeconds()).padStart(2, '0');
+    
+    // Return ISO-like string without Z suffix (local datetime)
+    return `${year}-${month}-${day}T${hours}:${minutes}:${seconds}`;
+  }
+
+  /**
+   * Parse pickupDateTime safely, preserving Pacific Time
+   */
+  private parsePickupDateTime(dateValue: any): Date | null {
+    if (!dateValue) {
+      return null;
+    }
+
+    // If it's already a Date object
+    if (dateValue instanceof Date) {
+      return dateValue;
+    }
+
+    try {
+      // Handle formatted string like "Jan 30, 2026 at 2:30 PM" or "Sunday, February 15, 2026 at 2:00 PM"
+      if (typeof dateValue === 'string') {
+        // Remove day name prefix if present (e.g., "Sunday, ")
+        let cleanedDate = dateValue.replace(/^[A-Za-z]+, /, '');
+        
+        // Replace " at " with space for parsing
+        cleanedDate = cleanedDate.replace(' at ', ' ');
+        
+        // Parse the date in Pacific Time by creating a date string with explicit timezone
+        // Use the browser/Node's Intl API to parse correctly
+        const parsedDate = new Date(cleanedDate);
+        
+        // If parsing succeeded, create a date that preserves the intended Pacific Time
+        if (!isNaN(parsedDate.getTime())) {
+          // Get the components as they would be in local time
+          const year = parsedDate.getFullYear();
+          const month = parsedDate.getMonth();
+          const day = parsedDate.getDate();
+          const hours = parsedDate.getHours();
+          const minutes = parsedDate.getMinutes();
+          
+          // Create a new date that will be interpreted as Pacific Time
+          // This ensures the timezone remains correct
+          const pacificDate = new Date(year, month, day, hours, minutes);
+          return pacificDate;
+        }
+      }
+      
+      // Fallback: try direct Date constructor
+      const fallbackDate = new Date(dateValue);
+      if (!isNaN(fallbackDate.getTime())) {
+        return fallbackDate;
+      }
+      
+      return null;
+    } catch (error) {
+      this.logger.error(`Failed to parse date: ${dateValue}`, error);
+      return null;
+    }
   }
 
   /**
@@ -92,48 +160,34 @@ export class GoogleCalendarService implements OnModuleInit {
     }
 
     try {
-      let pickupTime: Date;
-
-      // 1. Robust Date Translator
-      if (booking.pickupDateTime instanceof Date) {
-        pickupTime = booking.pickupDateTime;
-      }
-      // Handle the "Sunday, February 15, 2026 at 2:00 PM" format
-      else if (
-        typeof booking.pickupDateTime === 'string' &&
-        booking.pickupDateTime.includes(' at ')
-      ) {
-        const cleanedDateStr = booking.pickupDateTime
-          .replace(/^[A-Za-z]+, /, '') // Removes "Sunday, "
-          .replace(' at ', ' '); // Changes " at " to a space
-        
-        // Force Pacific Time offset to ensure string is interpreted correctly
-        pickupTime = new Date(`${cleanedDateStr} GMT-0700`);
-      } else {
-        pickupTime = new Date(booking.pickupDateTime);
-      }
-
-      // 2. Final Validation Check
-      if (isNaN(pickupTime.getTime())) {
+      // Parse pickup time preserving Pacific Time
+      const pickupTime = this.parsePickupDateTime(booking.pickupDateTime);
+      
+      // Final Validation Check
+      if (!pickupTime || isNaN(pickupTime.getTime())) {
         this.logger.error(
           `Invalid date received for booking ${booking.confirmationId}: ${booking.pickupDateTime}`,
         );
         return null;
       }
 
-      // 3. Default event duration: 2 hours
+      // Default event duration: 2 hours
       const endTime = new Date(pickupTime.getTime() + 2 * 60 * 60 * 1000);
+
+      // Format dates for Pacific Time without UTC conversion
+      const formattedStartTime = this.formatToPacificTimeISO(pickupTime);
+      const formattedEndTime = this.formatToPacificTimeISO(endTime);
 
       const event: calendar_v3.Schema$Event = {
         summary: `🚗 ${booking.confirmationId} - ${booking.passengerName}`,
         description: this.buildEventDescription(booking),
         location: booking.pickupAddress,
         start: {
-          dateTime: this.formatToLocalISO(pickupTime),
+          dateTime: formattedStartTime,
           timeZone: 'America/Los_Angeles',
         },
         end: {
-          dateTime: this.formatToLocalISO(endTime),
+          dateTime: formattedEndTime,
           timeZone: 'America/Los_Angeles',
         },
         colorId: this.getColorIdForStatus('PENDING_REVIEW'),
@@ -158,7 +212,7 @@ export class GoogleCalendarService implements OnModuleInit {
       });
 
       this.logger.log(
-        `Calendar event created: ${response.data.id} for booking ${booking.confirmationId}`,
+        `Calendar event created: ${response.data.id} for booking ${booking.confirmationId} at ${formattedStartTime} Pacific Time`,
       );
       return response.data.id || null;
     } catch (error) {
@@ -212,12 +266,25 @@ export class GoogleCalendarService implements OnModuleInit {
     }
 
     try {
-      const pickupTime = new Date(booking.pickupDateTime);
+      // Parse pickup time preserving Pacific Time
+      const pickupTime = this.parsePickupDateTime(booking.pickupDateTime);
+      
+      if (!pickupTime || isNaN(pickupTime.getTime())) {
+        this.logger.error(
+          `Invalid date for update: ${booking.confirmationId} - ${booking.pickupDateTime}`,
+        );
+        return false;
+      }
+      
       const endTime = new Date(pickupTime.getTime() + 2 * 60 * 60 * 1000);
 
       const colorId = booking.bookingStatus
         ? this.getColorIdForStatus(booking.bookingStatus)
         : '7';
+
+      // Format dates for Pacific Time without UTC conversion
+      const formattedStartTime = this.formatToPacificTimeISO(pickupTime);
+      const formattedEndTime = this.formatToPacificTimeISO(endTime);
 
       // Use PATCH — only sends changed fields, more efficient than PUT (events.update)
       await this.calendar.events.patch({
@@ -229,11 +296,11 @@ export class GoogleCalendarService implements OnModuleInit {
           location: booking.pickupAddress,
           colorId,
           start: {
-            dateTime: this.formatToLocalISO(pickupTime),
+            dateTime: formattedStartTime,
             timeZone: 'America/Los_Angeles',
           },
           end: {
-            dateTime: this.formatToLocalISO(endTime),
+            dateTime: formattedEndTime,
             timeZone: 'America/Los_Angeles',
           },
         },
