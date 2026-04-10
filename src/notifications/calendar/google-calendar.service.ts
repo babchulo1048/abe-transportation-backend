@@ -42,13 +42,28 @@ export class GoogleCalendarService implements OnModuleInit {
   }
 
   /**
-   * Helper to format dates for Google API without the 'Z' suffix,
-   * allowing the timeZone property to correctly take precedence.
+   * Helper to format dates for Google API.
+   * Forces the date to be represented as the local "wall clock" time for 
+   * America/Los_Angeles to prevent the 7-hour UTC shift.
    */
- private formatToLocalISO(date: Date): string {
-  // This removes 'Z' OR any timezone offset like -07:00 or +05:30
-  return date.toISOString().replace(/([+-]\d{2}:\d{2}|Z)$/, '');
-}
+  private formatToLocalISO(date: Date): string {
+    const formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Los_Angeles',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    });
+
+    const parts = formatter.formatToParts(date);
+    const map = new Map(parts.map(p => [p.type, p.value]));
+    
+    // Returns format "YYYY-MM-DDTHH:mm:ss" required by Google when timeZone is provided
+    return `${map.get('year')}-${map.get('month')}-${map.get('day')}T${map.get('hour')}:${map.get('minute')}:${map.get('second')}`;
+  }
 
   /**
    * Create a calendar event for a booking
