@@ -1383,27 +1383,29 @@ export class BookingsService {
   }
 
   private async generateConfirmationId(): Promise<string> {
-    const year = new Date().getFullYear();
+    // Find the highest existing ABE-### number across ALL bookings
+    const START_AT = 101; // per client requirement
 
-    // Count bookings created this year
-    const startOfYear = new Date(`${year}-01-01T00:00:00.000Z`);
-    const startOfNextYear = new Date(`${year + 1}-01-01T00:00:00.000Z`);
-
-    const count = await this.prisma.booking.count({
+    const latest = await this.prisma.booking.findFirst({
       where: {
-        createdAt: {
-          gte: startOfYear,
-          lt: startOfNextYear,
-        },
+        confirmationId: { startsWith: 'ABE-' },
       },
+      orderBy: { createdAt: 'desc' },
+      select: { confirmationId: true },
     });
 
-    // Next number is count + 1
-    const nextNumber = count + 1;
+    let nextNumber = START_AT;
 
-    return `A.B.E. ${year}-${nextNumber}`;
+    if (latest?.confirmationId) {
+      // Parse the numeric part — e.g. "ABE-143" → 143
+      const parsed = parseInt(latest.confirmationId.replace('ABE-', ''), 10);
+      if (!isNaN(parsed) && parsed >= START_AT) {
+        nextNumber = parsed + 1;
+      }
+    }
+
+    return `ABE-${nextNumber}`;
   }
-
   private async getDriverProfileId(userId: string): Promise<string | null> {
     const driver = await this.prisma.driverProfile.findUnique({
       where: { userId },
