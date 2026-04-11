@@ -63,3 +63,5 @@ uploads/
 # But keep README.md
 !README.md
 tsconfig.build.tsbuildinfo
+
+.qwen/
